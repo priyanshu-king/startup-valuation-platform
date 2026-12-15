@@ -169,7 +169,7 @@ Set-Location .\backend
 ..\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The API health check and interactive docs are available at `http://localhost:8000/api/health` and `http://localhost:8000/api/docs`.
+The API health check and interactive docs are available at `http://localhost:8000/api/health` and `http://localhost:8000/api/docs`. The interactive docs (`/api/docs`, `/api/redoc`, `/api/openapi.json`) exist in development only; with `ENVIRONMENT=production` they are switched off and answer 404.
 
 ### 4. Start the frontend
 
@@ -266,7 +266,7 @@ There is no public production deployment yet. The project is deployed in two par
 | Part | Where | Status |
 | --- | --- | --- |
 | React frontend (`frontend/`) | Netlify, configured by [`netlify.toml`](netlify.toml) | Ready to connect |
-| FastAPI backend (`backend/`) + PostgreSQL | **Separate hosting required.** Netlify does not run Python servers. | Host not chosen yet |
+| FastAPI backend (`backend/`) + PostgreSQL | **Separate hosting required.** Netlify does not run Python servers. Planned: Render at `api.thestartupvaluation.com`, Supabase PostgreSQL | Not deployed yet |
 
 ### Netlify frontend
 
@@ -275,16 +275,23 @@ There is no public production deployment yet. The project is deployed in two par
 so React Router deep links and refreshes work. It does **not** forward `/api` anywhere:
 requests to `/api` on the Netlify site get a 404.
 
-1. Deploy the backend first (next section) and note its HTTPS address.
-2. In Netlify, open the site, then **Site configuration → Environment variables**, and add
-   `VITE_API_BASE_URL` (scope: Builds) = your backend address ending in `/api`, for example
-   `https://api.<your-domain>/api`. It is read at build time, so redeploy after changing it.
-3. Add the backend's origin (for example `https://api.<your-domain>`) to `connect-src` in the
-   `Content-Security-Policy` header in `netlify.toml`; otherwise the browser blocks API calls.
-4. On the backend, add the Netlify site's exact origin (for example `https://<your-domain>`)
-   to `CORS_ORIGINS` and set `APP_BASE_URL` to the same address.
-5. Connect the GitHub repository in Netlify (or deploy with the Netlify CLI) only when the
+The production API address is already set in `netlify.toml`:
+
+- `[context.production.environment]` sets `VITE_API_BASE_URL = "https://api.thestartupvaluation.com/api"`
+  for production builds only (read at build time; not a secret). Deploy previews and branch
+  deploys get no API address, so they never call the production API.
+- The `Content-Security-Policy` allows `connect-src 'self' https://api.thestartupvaluation.com`;
+  without it the browser blocks every API call.
+
+Steps:
+
+1. Deploy the backend first (next section) at `https://api.thestartupvaluation.com`.
+2. On the backend, set `CORS_ORIGINS=https://thestartupvaluation.com,https://www.thestartupvaluation.com`
+   and `APP_BASE_URL=https://thestartupvaluation.com`.
+3. Connect the GitHub repository in Netlify (or deploy with the Netlify CLI) only when the
    backend is live. With a Git-connected site, every push to `main` deploys.
+4. If the API address ever changes, update both `VITE_API_BASE_URL` and `connect-src` in
+   `netlify.toml`.
 
 **Use a subdomain of the frontend's domain for the API** (for example `<your-domain>` for the
 site and `api.<your-domain>` for the backend). The session cookie is `SameSite=Strict`, so

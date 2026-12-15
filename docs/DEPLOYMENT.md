@@ -103,11 +103,12 @@ verifying who owns them.
 
 **Netlify (frontend only):** `netlify.toml` builds and publishes the frontend; it does
 not forward `/api` anywhere (`/api/*` on the Netlify site returns 404). The backend is
-hosted separately. Set `VITE_API_BASE_URL` in Netlify (scope Builds) to your backend's
-HTTPS address ending in `/api`, add the backend origin to `connect-src` in the CSP in
-`netlify.toml`, and add the Netlify site's origin to the backend's `CORS_ORIGINS` and
-`APP_BASE_URL`. Host the API on a subdomain of the site's domain (for example
-`api.<your-domain>`): the session cookie is `SameSite=Strict`. Details: README, "Deploy".
+hosted separately (planned: Render at `api.thestartupvaluation.com`). `netlify.toml` sets
+`VITE_API_BASE_URL=https://api.thestartupvaluation.com/api` for production builds only and
+allows that origin in the CSP `connect-src`. The backend's `CORS_ORIGINS` must list
+`https://thestartupvaluation.com,https://www.thestartupvaluation.com` and `APP_BASE_URL` must be
+`https://thestartupvaluation.com`. Keep the API on a subdomain of the site's domain: the session
+cookie is `SameSite=Strict`.
 
 ### Deployment configuration files (kept as they are)
 
@@ -115,7 +116,7 @@ HTTPS address ending in `/api`, add the backend origin to `connect-src` in the C
 | --- | --- | --- |
 | `vercel.json` (repository root) | Vercel project with the **repository root** as root directory — the full app | Installs and builds the frontend (`npm --prefix frontend ci` / `run build`), serves `frontend/dist`, runs the API as the Python function `api/index.py` (1024 MB, 60 s), rewrites `/api/*` to it and everything else to `index.html`. |
 | `frontend/vercel.json` | A Vercel project whose root directory is `frontend/` — **static frontend only** | `npm ci && npm run build`, output `dist`, framework `vite`, region `iad1`. It has no API: such a project needs `VITE_API_BASE_URL` pointing at an API deployed elsewhere, and that origin in the API's `CORS_ORIGINS`. |
-| `netlify.toml` | Netlify, base directory `frontend` — **static frontend only** | Builds the frontend (Node 20), publishes `dist`, answers `/api/*` with 404 (no proxy to any other domain), SPA fallback to `index.html`, security headers. Needs `VITE_API_BASE_URL` pointing at the separately hosted API, and that origin in the CSP `connect-src` and the API's `CORS_ORIGINS`. |
+| `netlify.toml` | Netlify, base directory `frontend` — **static frontend only** | Builds the frontend (Node 20), publishes `dist`, answers `/api/*` with 404 (no proxy to any other domain), SPA fallback to `index.html`, security headers. Production builds use `VITE_API_BASE_URL=https://api.thestartupvaluation.com/api`; that origin is allowed in the CSP `connect-src`. |
 | `api/index.py` | Vercel Python runtime | Imports the FastAPI app from `backend/main.py`. |
 | `.vercelignore` | Vercel | Keeps local data and tooling out of the upload. |
 
@@ -238,6 +239,44 @@ network latency and SSL certificates — check those on a staging project first.
 - [ ] Daily `python scripts/cleanup_expired.py --apply` (or rely on the opportunistic purge after sign-ins)
 - [ ] Netlify frontend: `VITE_API_BASE_URL` set to the API you host, CSP `connect-src` includes it,
       and no `/api` proxy is added back (a proxy would make all visitors share rate-limit buckets)
+
+## 8a. Client IP behind Render and Cloudflare
+
+Rate limits (login, registration, password reset) need the visitor's real IP address.
+
+- **Use `CLIENT_IP_HEADER=cf-connecting-ip` on Render.** Render sends all inbound traffic to web
+  services through Cloudflare. Cloudflare sets `CF-Connecting-IP` to the address that connected
+  to it, and refuses (HTTP 403, error 1000) any request that arrives with its own
+  `CF-Connecting-IP` header, so a visitor cannot choose the value.
+- **Do not use `X-Forwarded-For` on Render.** Render keeps a client-supplied value and only
+  appends to it, so the left-most entry can be forged; `TRUSTED_PROXY_COUNT` is fragile because
+  the number of proxies is not documented.
+- **Paths that do not pass through Cloudflare** must not be able to reach the API:
+  - Render's *private network* (other services in the same Render workspace and region) reaches
+    the service directly, without Cloudflare. Do not run untrusted code in that workspace, and do
+    not create other services there that forward visitor traffic to the API.
+  - If you later put your **own** Cloudflare zone in front of Render (Orange-to-Orange), keep the
+    DNS record proxied, and keep `cf-connecting-ip`.
+- **Cloudflare Workers** calling the API from another Cloudflare zone all arrive with Cloudflare's
+  fixed Worker address as `CF-Connecting-IP`; they share one rate-limit bucket and cannot pick an
+  IP. No action needed.
+- When the header is missing (for example Render's own health checks), the API falls back to the
+  socket address. That is Render's internal proxy, a single shared bucket, so it can only make
+  limits stricter, never looser.
+
+**Verify after the first deploy** (no secrets needed; run from your PC):
+
+```bash
+# 1. A forged CF-Connecting-IP must be refused by Cloudflare (expect 403, "error code: 1000")
+curl -s -o /dev/null -w "%{http_code}\n" -H "CF-Connecting-IP: 1.2.3.4" https://api.thestartupvaluation.com/api/health
+curl -s -o /dev/null -w "%{http_code}\n" -H "CF-Connecting-IP: 1.2.3.4" https://<service>.onrender.com/api/health
+# 2. Forged X-Forwarded-For / True-Client-IP must not reset the login limit:
+#    6 failed logins with a different forged value each time -> the 6th answers 429.
+```
+
+If check 1 ever answers 200, treat it as a launch blocker: a forged address could then dodge the
+per-IP limits (the per-account login lock still applies). Do not launch until the cause is known.
+Removing `CLIENT_IP_HEADER` is not an option: production refuses to start without a client-IP setting.
 
 ## 9. Account security (Phase 4A)
 

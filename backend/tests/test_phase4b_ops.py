@@ -353,6 +353,20 @@ def test_config_checker_passes_a_complete_production_setup_without_printing_secr
     assert "0 blocking problem(s)" in result.stdout
 
 
+def test_config_checker_accepts_cloudflare_client_ip_header_for_render(tmp_path):
+    result = run_checker(tmp_path, GOOD_ENV.replace("CLIENT_IP_HEADER=x-forwarded-for", "CLIENT_IP_HEADER=cf-connecting-ip"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    line = next(l for l in result.stdout.splitlines() if "CLIENT_IP_HEADER" in l)
+    assert line.startswith("[OK") and "cf-connecting-ip" in line and "unusual" not in line
+    assert "SHOULD_NOT_PRINT" not in result.stdout
+
+
+def test_config_checker_still_warns_about_an_unknown_client_ip_header(tmp_path):
+    result = run_checker(tmp_path, GOOD_ENV.replace("CLIENT_IP_HEADER=x-forwarded-for", "CLIENT_IP_HEADER=x-made-up-ip"))
+    assert result.returncode == 0
+    assert "[WARN] CLIENT_IP_HEADER: unusual header" in result.stdout
+
+
 @pytest.mark.parametrize("change,expected", [
     (("CLIENT_IP_HEADER=x-forwarded-for", "CLIENT_IP_HEADER="), "CLIENT_IP_HEADER"),
     (("5432/postgres", "6543/postgres"), "transaction pooler"),

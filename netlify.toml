@@ -1,12 +1,12 @@
 # Netlify hosts the React frontend only. The FastAPI backend needs separate hosting.
 #
-# API address: set VITE_API_BASE_URL in Netlify (Site configuration > Environment
-# variables, scope "Builds") to the HTTPS address of YOUR deployed backend, ending
-# in /api (for example https://api.<your-domain>/api), then redeploy. It is read at
-# build time. No API traffic is forwarded to any other domain from this file.
-# When the backend address is known, also add its origin to connect-src in the
-# Content-Security-Policy below, and add the Netlify site's origin to the
-# backend's CORS_ORIGINS. See README.md, section "Netlify frontend".
+# Production API: https://api.thestartupvaluation.com (FastAPI on Render).
+# VITE_API_BASE_URL is set below for production builds only; it is read at build
+# time and is not a secret. Deploy previews and branch deploys get no API address,
+# so they never call the production API (their /api requests get a 404).
+# No API traffic is forwarded to any other domain from this file. The API origin
+# is allowed in connect-src below; the API allows this site's origins through
+# CORS_ORIGINS. See README.md, section "Netlify frontend".
 [build]
   base = "frontend"
   command = "npm run build"
@@ -14,6 +14,9 @@
 
 [build.environment]
   NODE_VERSION = "20"
+
+[context.production.environment]
+  VITE_API_BASE_URL = "https://api.thestartupvaluation.com/api"
 
 # Requests to /api on the Netlify site never reach a backend. Answer them with a
 # 404 instead of the SPA page, so a missing VITE_API_BASE_URL fails clearly.
@@ -33,7 +36,7 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.thestartupvaluation.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"

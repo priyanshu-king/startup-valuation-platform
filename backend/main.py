@@ -52,6 +52,7 @@ API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-act
 DOCS_PATHS = {"/api/docs", "/api/redoc", "/api/docs/oauth2-redirect"}
 
 def create_application() -> FastAPI:
+    docs_enabled = not settings.is_production
     application = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
@@ -60,9 +61,11 @@ def create_application() -> FastAPI:
             "calculation engine. Estimates use submitted inputs and disclosed "
             "assumptions; they are not certified appraisals or investment advice."
         ),
-        docs_url="/api/docs",
-        redoc_url="/api/redoc",
-        openapi_url="/api/openapi.json",
+        # Interactive docs and the OpenAPI schema are for development only. In production
+        # all three are switched off, so /api/docs, /api/redoc and /api/openapi.json answer 404.
+        docs_url="/api/docs" if docs_enabled else None,
+        redoc_url="/api/redoc" if docs_enabled else None,
+        openapi_url="/api/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
 
@@ -119,7 +122,8 @@ def create_application() -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
         # API responses are data (JSON, PDF, CSV), never pages: forbid scripts, framing and
         # plugins outright. The interactive docs load Swagger UI from a CDN, so they get none.
-        if request.url.path not in DOCS_PATHS and "content-security-policy" not in response.headers:
+        docs_page = docs_enabled and request.url.path in DOCS_PATHS
+        if not docs_page and "content-security-policy" not in response.headers:
             response.headers["Content-Security-Policy"] = API_CSP
         if settings.is_production:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"

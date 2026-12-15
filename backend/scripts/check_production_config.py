@@ -95,7 +95,12 @@ def checks(env: dict[str, str], environment: str) -> list[tuple[str, str, str]]:
     origins = [o.strip().rstrip("/") for o in env.get("CORS_ORIGINS", "").split(",") if o.strip()]
     if base and base.rstrip("/") not in origins:
         add(("fail", "APP_BASE_URL", "is not listed in CORS_ORIGINS"))
-    if env.get("CLIENT_IP_HEADER", "").lower() not in {"", "x-forwarded-for", "x-real-ip", "x-vercel-forwarded-for"}:
+    ip_header = env.get("CLIENT_IP_HEADER", "").strip().lower()
+    if ip_header == "cf-connecting-ip":
+        # Render (and any host behind Cloudflare): Cloudflare sets this header to the visitor's
+        # address and refuses requests that try to send their own (error 1000).
+        add(("ok", "CLIENT_IP_HEADER", "cf-connecting-ip (set by Cloudflare, e.g. on Render)"))
+    elif ip_header not in {"", "x-forwarded-for", "x-real-ip", "x-vercel-forwarded-for"}:
         add(("warn", "CLIENT_IP_HEADER", "unusual header; check that your host sets and overwrites it"))
     sender = env.get("EMAIL_FROM", "")
     if sender and ("resend.dev" in sender):
