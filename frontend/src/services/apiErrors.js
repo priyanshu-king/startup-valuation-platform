@@ -25,9 +25,28 @@ export function createApiError(error) {
     })
   }
 
+  const serverMessage = typeof detail === 'string' && detail.length < 300 ? detail : ''
+  const url = error.config?.url || ''
+
+  if (status === 401 && url.includes('/auth/login') && serverMessage) {
+    return Object.assign(new Error(serverMessage), { kind: 'authentication', status })
+  }
+
+  if (status === 400 && serverMessage) {
+    return Object.assign(new Error(serverMessage), { kind: 'http', status })
+  }
+
   if (status === 401) {
     return Object.assign(new Error('Your session has expired. Sign in again to continue.'), {
       kind: 'authentication',
+      status,
+    })
+  }
+
+  if (status === 403 && detail && typeof detail === 'object' && typeof detail.code === 'string') {
+    return Object.assign(new Error(String(detail.message || 'This action is not allowed yet.')), {
+      kind: 'authorization',
+      code: detail.code,
       status,
     })
   }
@@ -40,17 +59,21 @@ export function createApiError(error) {
   }
 
   if (status === 409) {
-    return Object.assign(new Error('An account with this email already exists. Sign in instead.'), {
+    return Object.assign(new Error(url.includes('/auth/register') || !serverMessage ? 'An account with this email already exists. Sign in instead.' : serverMessage), {
       kind: 'conflict',
       status,
     })
   }
 
   if (status === 429) {
-    return Object.assign(new Error('Too many attempts. Wait a minute before trying again.'), {
+    return Object.assign(new Error(serverMessage || 'Too many attempts. Wait a minute before trying again.'), {
       kind: 'rate_limit',
       status,
     })
+  }
+
+  if (status === 422 && serverMessage) {
+    return Object.assign(new Error(serverMessage), { kind: 'validation', status })
   }
 
   if (status === 422 && Array.isArray(detail)) {
@@ -68,8 +91,9 @@ export function createApiError(error) {
   }
 
   if (response) {
+    const requestId = response.data?.request_id || response.headers?.['x-request-id']
     const message = status >= 500
-      ? `The service returned an error (HTTP ${status}). Please try again later.`
+      ? `The server hit an unexpected error (HTTP ${status}). Your data was not saved. Please try again${requestId ? ` — reference ${requestId}` : ''}.`
       : status === 404
         ? 'The requested item was not found.'
         : status === 422
@@ -84,7 +108,13 @@ export function createApiError(error) {
     })
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return Object.assign(new Error('You appear to be offline. Reconnect to the internet and try again.'), {
+      kind: 'offline',
+    })
+  }
+
   return Object.assign(new Error(
-    'Cannot reach the service. Confirm the FastAPI server and API URL are available, then try again.',
+    'Cannot reach the API. Check that the backend is running and that the API URL and CORS_ORIGINS are configured for this site, then try again.',
   ), { kind: 'network' })
 }

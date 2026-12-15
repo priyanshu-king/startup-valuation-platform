@@ -1,0 +1,40 @@
+# Netlify hosts the React frontend only. The FastAPI backend needs separate hosting.
+#
+# API address: set VITE_API_BASE_URL in Netlify (Site configuration > Environment
+# variables, scope "Builds") to the HTTPS address of YOUR deployed backend, ending
+# in /api (for example https://api.<your-domain>/api), then redeploy. It is read at
+# build time. No API traffic is forwarded to any other domain from this file.
+# When the backend address is known, also add its origin to connect-src in the
+# Content-Security-Policy below, and add the Netlify site's origin to the
+# backend's CORS_ORIGINS. See README.md, section "Netlify frontend".
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Requests to /api on the Netlify site never reach a backend. Answer them with a
+# 404 instead of the SPA page, so a missing VITE_API_BASE_URL fails clearly.
+[[redirects]]
+  from = "/api/*"
+  to = "/index.html"
+  status = 404
+
+# Single-page app fallback: every other path loads index.html so React Router
+# handles it (deep links and page refreshes work). Real files in dist are served
+# first, because this rule is not forced.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

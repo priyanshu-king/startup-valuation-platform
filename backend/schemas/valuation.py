@@ -55,47 +55,52 @@ class StartupProfileInput(BaseModel):
 class FinancialMetricsInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    annual_revenue:       float = Field(0.0, ge=0, description="Annual revenue in INR")
-    mrr:                  float = Field(0.0, ge=0, description="Monthly recurring revenue in INR")
-    revenue_growth_yoy:   float = Field(0.0, ge=-100, le=10000, description="Year-over-year growth %")
-    gross_margin:         float = Field(0.0, ge=-100, le=100, description="Gross margin %")
-    monthly_opex:         float = Field(0.0, ge=0, description="Monthly operating expenses in INR")
-    monthly_burn:         float = Field(0.0, ge=0, description="Monthly burn rate in INR")
-    cash_available:       float = Field(0.0, ge=0, description="Cash available in INR")
-    total_funding_raised: float = Field(0.0, ge=0, description="Total funding raised in INR")
+    annual_revenue:       Optional[float] = Field(None, ge=0, description="Annual revenue in INR")
+    mrr:                  Optional[float] = Field(None, ge=0, description="Monthly recurring revenue in INR")
+    revenue_growth_yoy:   Optional[float] = Field(None, ge=-100, le=10000, description="Year-over-year growth %")
+    gross_margin:         Optional[float] = Field(None, ge=-100, le=100, description="Gross margin %")
+    monthly_opex:         Optional[float] = Field(None, ge=0, description="Monthly operating expenses in INR")
+    monthly_burn:         Optional[float] = Field(None, ge=0, description="Monthly burn rate in INR")
+    cash_available:       Optional[float] = Field(None, ge=0, description="Cash available in INR")
+    total_funding_raised: Optional[float] = Field(None, ge=0, description="Total funding raised in INR")
 
 
 class BusinessMetricsInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    total_customers:      int   = Field(0, ge=0)
-    monthly_active_users: int   = Field(0, ge=0)
-    cac:                  float = Field(0.0, ge=0, description="Customer acquisition cost in INR")
-    ltv:                  float = Field(0.0, ge=0, description="Customer lifetime value in INR")
-    churn_rate:           float = Field(0.0, ge=0, le=100, description="Monthly churn rate %")
-    arpu:                 float = Field(0.0, ge=0, description="Average revenue per user/customer in INR")
+    total_customers:      Optional[int]   = Field(None, ge=0)
+    monthly_active_users: Optional[int]   = Field(None, ge=0)
+    cac:                  Optional[float] = Field(None, ge=0, description="Customer acquisition cost in INR")
+    ltv:                  Optional[float] = Field(None, ge=0, description="Customer lifetime value in INR")
+    churn_rate:           Optional[float] = Field(None, ge=0, le=100, description="Monthly churn rate %")
+    arpu:                 Optional[float] = Field(None, ge=0, description="Average revenue per user/customer in INR")
 
 
 class MarketMetricsInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    tam:                   float = Field(0.0, ge=0, description="Total addressable market in INR crore")
-    sam:                   float = Field(0.0, ge=0, description="Serviceable addressable market in INR crore")
-    som:                   float = Field(0.0, ge=0, description="Serviceable obtainable market in INR crore")
-    market_growth:         float = Field(0.0, ge=-100, le=1000, description="Market growth rate %")
-    num_competitors:       int   = Field(0, ge=0)
+    tam:                   Optional[float] = Field(None, ge=0, description="Total addressable market in INR crore")
+    sam:                   Optional[float] = Field(None, ge=0, description="Serviceable addressable market in INR crore")
+    som:                   Optional[float] = Field(None, ge=0, description="Serviceable obtainable market in INR crore")
+    market_growth:         Optional[float] = Field(None, ge=-100, le=1000, description="Market growth rate %")
+    num_competitors:       Optional[int]   = Field(None, ge=0)
     competitive_advantage: str   = Field("", max_length=1000)
 
     @model_validator(mode="after")
     def validate_market_sizes(self) -> "MarketMetricsInput":
-        if self.tam < self.sam:
+        # A value that was not entered counts as 0 here, as it always has.
+        tam, sam, som = self.tam or 0, self.sam or 0, self.som or 0
+        if tam < sam:
             raise ValueError("tam must be greater than or equal to sam")
-        if self.sam < self.som:
+        if sam < som:
             raise ValueError("sam must be greater than or equal to som")
         return self
 
 
 # ─── Combined Request Schema ──────────────────────────────────────────────────
+
+METRIC_SECTIONS = ("financials", "business", "market")
+
 
 class ValuationRequest(BaseModel):
     """Full valuation calculation request — all 4 form steps combined."""
@@ -103,6 +108,32 @@ class ValuationRequest(BaseModel):
     financials: FinancialMetricsInput
     business:   BusinessMetricsInput
     market:     MarketMetricsInput
+    # Optional: value one of your startups. Without it the valuation is filed
+    # under your startup with the same name (created if needed).
+    company_id: Optional[int] = Field(None, ge=1)
+
+    # Numeric metrics may be null = "not entered". The engine and storage use
+    # 0 for them (unchanged arithmetic); the confidence report lists them.
+
+    def provided_fields(self) -> set[str]:
+        """Metric fields the user actually entered (a typed 0 counts as entered)."""
+        provided = set()
+        for section in METRIC_SECTIONS:
+            for name, value in getattr(self, section).model_dump().items():
+                if value is None:
+                    continue
+                if isinstance(value, str) and not value.strip():
+                    continue
+                provided.add(name)
+        return provided
+
+    def with_missing_as_zero(self) -> "ValuationRequest":
+        updates = {}
+        for section in METRIC_SECTIONS:
+            model = getattr(self, section)
+            zeros = {k: 0 for k, v in model.model_dump().items() if v is None}
+            updates[section] = model.model_copy(update=zeros) if zeros else model
+        return self.model_copy(update=updates)
 
 
 # ─── Output Schemas ───────────────────────────────────────────────────────────
@@ -113,6 +144,8 @@ class MethodResult(BaseModel):
     weight:       float            = 0.0
     applicable:   bool             = True
     note:         str              = ""
+    # "method" = averaged into the base case; "cap" = an upper limit only.
+    role:         str              = "method"
 
 
 class ScoreBreakdown(BaseModel):
@@ -126,6 +159,7 @@ class ValuationResponse(BaseModel):
 
     # IDs
     startup_id:   int
+    company_id:   Optional[int] = None
     valuation_id: int
 
     # Range (in INR crore)

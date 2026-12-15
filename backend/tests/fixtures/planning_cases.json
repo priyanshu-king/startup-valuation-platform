@@ -1,0 +1,843 @@
+{
+  "_comment": "Shared by backend/tests/test_planning.py and frontend/tests/planningParity.test.js. Expected values are hand-calculated from the documented formulas; both implementations must match them.",
+  "cases": [
+    {
+      "name": "financial plan with gross margin, hiring and scenarios",
+      "kind": "financial_plan",
+      "inputs": {
+        "monthlyRevenue": 1000,
+        "grossMarginPercent": 60,
+        "operatingExpenses": 200,
+        "payroll": 300,
+        "marketingCosts": 100,
+        "otherCosts": 0,
+        "openingCash": 5000,
+        "revenueGrowthPercent": 10,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 3,
+        "scenarioSpreadPercent": 5,
+        "hires": [
+          {
+            "role": "Engineer",
+            "monthlyCost": 150,
+            "startMonth": 2
+          }
+        ]
+      },
+      "expect": [
+        [
+          "months",
+          3
+        ],
+        [
+          "scenarios.base.projection.0.costOfRevenue",
+          400
+        ],
+        [
+          "scenarios.base.projection.0.netCashFlow",
+          0
+        ],
+        [
+          "scenarios.base.projection.1.revenue",
+          1100
+        ],
+        [
+          "scenarios.base.projection.1.hiringCosts",
+          150
+        ],
+        [
+          "scenarios.base.projection.1.expenses",
+          1190
+        ],
+        [
+          "scenarios.base.projection.2.closingCash",
+          4886
+        ],
+        [
+          "scenarios.base.summary.totalRevenue",
+          3310
+        ],
+        [
+          "scenarios.base.summary.totalExpenses",
+          3424
+        ],
+        [
+          "scenarios.base.summary.totalNetCashFlow",
+          -114
+        ],
+        [
+          "scenarios.base.summary.totalGrossProfit",
+          1986
+        ],
+        [
+          "scenarios.base.summary.breakEvenMonth",
+          1
+        ],
+        [
+          "scenarios.base.summary.cashOutMonth",
+          null
+        ],
+        [
+          "scenarios.base.summary.lowestCashMonth",
+          3
+        ],
+        [
+          "scenarios.base.summary.averageMonthlyBurn",
+          57
+        ],
+        [
+          "scenarios.best.revenueGrowthPercent",
+          15
+        ],
+        [
+          "scenarios.best.summary.totalRevenue",
+          3472.5
+        ],
+        [
+          "scenarios.worst.revenueGrowthPercent",
+          5
+        ],
+        [
+          "scenarios.worst.summary.totalRevenue",
+          3152.5
+        ]
+      ]
+    },
+    {
+      "name": "runway depletes inside the horizon with a cash-out month",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 1000,
+        "monthlyRevenue": 100,
+        "monthlyExpenses": 200,
+        "monthlyPayroll": 150,
+        "monthlyMarketingCosts": 50,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 6,
+        "startMonth": "2027-01"
+      },
+      "expect": [
+        [
+          "monthlyTotalExpenses",
+          400
+        ],
+        [
+          "monthlyNetBurn",
+          300
+        ],
+        [
+          "runwayMonths",
+          3.3333333333
+        ],
+        [
+          "projectedRunwayMonths",
+          3.3333333333
+        ],
+        [
+          "firstCashShortfallMonth",
+          4
+        ],
+        [
+          "breakEvenMonth",
+          null
+        ],
+        [
+          "cashOutMonthLabel",
+          "2027-04"
+        ],
+        [
+          "riskLevel",
+          "critical"
+        ]
+      ]
+    },
+    {
+      "name": "runway where growth reaches break-even before cash runs out",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 1000,
+        "monthlyRevenue": 100,
+        "monthlyExpenses": 150,
+        "monthlyPayroll": 0,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 50,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 3
+      },
+      "expect": [
+        [
+          "runwayMonths",
+          20
+        ],
+        [
+          "projectedRunwayMonths",
+          null
+        ],
+        [
+          "breakEvenMonth",
+          2
+        ],
+        [
+          "projection.2.closingCash",
+          1025
+        ],
+        [
+          "riskLevel",
+          "healthy"
+        ],
+        [
+          "cashOutMonthLabel",
+          null
+        ]
+      ]
+    },
+    {
+      "name": "runway with zero cash and zero burn is stable, not critical",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 0,
+        "monthlyRevenue": 0,
+        "monthlyExpenses": 0,
+        "monthlyPayroll": 0,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0
+      },
+      "expect": [
+        [
+          "runwayMonths",
+          null
+        ],
+        [
+          "projectedRunwayMonths",
+          null
+        ],
+        [
+          "firstCashShortfallMonth",
+          null
+        ],
+        [
+          "riskLevel",
+          "not_applicable"
+        ]
+      ]
+    },
+    {
+      "name": "fundraising with investor allocation",
+      "kind": "fundraising",
+      "inputs": {
+        "fundingAmount": 2,
+        "preMoneyValuation": 8,
+        "founderOwnershipPercent": 80,
+        "allocations": [
+          {
+            "category": "Product",
+            "percent": 60
+          },
+          {
+            "category": "Hiring",
+            "percent": 40
+          }
+        ],
+        "investors": [
+          {
+            "name": "Lead",
+            "amount": 1.5
+          },
+          {
+            "name": "Angel",
+            "amount": 0.5
+          }
+        ]
+      },
+      "expect": [
+        [
+          "postMoneyValuation",
+          10
+        ],
+        [
+          "investorOwnershipPercent",
+          20
+        ],
+        [
+          "founderPostRoundPercent",
+          64
+        ],
+        [
+          "founderDilutionPercentagePoints",
+          16
+        ],
+        [
+          "allocations.0.amount",
+          1.2
+        ],
+        [
+          "investors.0.ownershipPercent",
+          15
+        ],
+        [
+          "investors.1.ownershipPercent",
+          5
+        ]
+      ]
+    },
+    {
+      "name": "fundraising rejects investor amounts that do not match the round",
+      "kind": "fundraising",
+      "inputs": {
+        "fundingAmount": 2,
+        "preMoneyValuation": 8,
+        "founderOwnershipPercent": 80,
+        "allocations": [
+          {
+            "category": "Product",
+            "percent": 100
+          }
+        ],
+        "investors": [
+          {
+            "name": "Lead",
+            "amount": 1
+          }
+        ]
+      },
+      "error": "must add up to the funding amount"
+    },
+    {
+      "name": "cap table with pre-money option pool top-up",
+      "kind": "cap_table",
+      "inputs": {
+        "fundingAmount": 2,
+        "preMoneyValuation": 8,
+        "targetPoolPercent": 15,
+        "shareholders": [
+          {
+            "name": "Founder A",
+            "type": "founder",
+            "ownershipPercent": 50
+          },
+          {
+            "name": "Founder B",
+            "type": "cofounder",
+            "ownershipPercent": 40
+          },
+          {
+            "name": "ESOP",
+            "type": "option_pool",
+            "ownershipPercent": 10
+          }
+        ]
+      },
+      "expect": [
+        [
+          "postMoneyValuation",
+          10
+        ],
+        [
+          "investorOwnershipPercent",
+          20
+        ],
+        [
+          "optionPoolTopUpPercent",
+          7
+        ],
+        [
+          "shareholders.0.postRoundOwnershipPercent",
+          36.1111111111
+        ],
+        [
+          "shareholders.1.postRoundOwnershipPercent",
+          28.8888888889
+        ],
+        [
+          "shareholders.2.postRoundOwnershipPercent",
+          15
+        ],
+        [
+          "newInvestors.0.postRoundOwnershipPercent",
+          20
+        ],
+        [
+          "ownershipByType.option_pool.after",
+          15
+        ]
+      ]
+    },
+    {
+      "name": "cap table creates a new pool when none exists",
+      "kind": "cap_table",
+      "inputs": {
+        "fundingAmount": 2,
+        "preMoneyValuation": 8,
+        "targetPoolPercent": 10,
+        "shareholders": [
+          {
+            "name": "Solo founder",
+            "type": "founder",
+            "ownershipPercent": 100
+          }
+        ],
+        "investors": [
+          {
+            "name": "Seed fund",
+            "amount": 2
+          }
+        ]
+      },
+      "expect": [
+        [
+          "shareholders.0.postRoundOwnershipPercent",
+          70
+        ],
+        [
+          "shareholders.1.name",
+          "Option pool (new)"
+        ],
+        [
+          "shareholders.1.postRoundOwnershipPercent",
+          10
+        ],
+        [
+          "newInvestors.0.name",
+          "Seed fund"
+        ],
+        [
+          "newInvestors.0.postRoundOwnershipPercent",
+          20
+        ]
+      ]
+    },
+    {
+      "name": "cap table rejects an impossible pool target",
+      "kind": "cap_table",
+      "inputs": {
+        "fundingAmount": 2,
+        "preMoneyValuation": 8,
+        "targetPoolPercent": 90,
+        "shareholders": [
+          {
+            "name": "Founder",
+            "type": "founder",
+            "ownershipPercent": 90
+          },
+          {
+            "name": "ESOP",
+            "type": "option_pool",
+            "ownershipPercent": 10
+          }
+        ]
+      },
+      "error": "too large"
+    },
+    {
+      "name": "cap table rejects ownership that does not total 100",
+      "kind": "cap_table",
+      "inputs": {
+        "fundingAmount": 1,
+        "preMoneyValuation": 4,
+        "shareholders": [
+          {
+            "name": "Founder",
+            "type": "founder",
+            "ownershipPercent": 90
+          }
+        ]
+      },
+      "error": "exactly 100%"
+    },
+    {
+      "name": "financial plan rejects a forecast beyond 60 months",
+      "kind": "financial_plan",
+      "inputs": {
+        "monthlyRevenue": 1,
+        "operatingExpenses": 1,
+        "payroll": 0,
+        "otherCosts": 0,
+        "openingCash": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 61
+      },
+      "error": "between 1 and 60"
+    },
+    {
+      "name": "runway includes cost of revenue when a gross margin is entered (stage 1)",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 1200,
+        "monthlyRevenue": 100,
+        "monthlyExpenses": 200,
+        "monthlyPayroll": 100,
+        "monthlyMarketingCosts": 0,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 6,
+        "startMonth": "2027-01",
+        "grossMarginPercent": 60
+      },
+      "expect": [
+        [
+          "monthlyCostOfRevenue",
+          40
+        ],
+        [
+          "monthlyTotalExpenses",
+          340
+        ],
+        [
+          "monthlyNetBurn",
+          240
+        ],
+        [
+          "runwayMonths",
+          5.0
+        ],
+        [
+          "projectedRunwayMonths",
+          5.0
+        ],
+        [
+          "firstCashShortfallMonth",
+          5
+        ],
+        [
+          "cashOutMonthLabel",
+          "2027-06"
+        ],
+        [
+          "riskLevel",
+          "critical"
+        ]
+      ]
+    },
+    {
+      "name": "runway with a blank gross margin keeps the earlier result (stage 1)",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 1200,
+        "monthlyRevenue": 100,
+        "monthlyExpenses": 200,
+        "monthlyPayroll": 100,
+        "monthlyMarketingCosts": 0,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 6,
+        "startMonth": "2027-01",
+        "grossMarginPercent": ""
+      },
+      "expect": [
+        [
+          "monthlyCostOfRevenue",
+          0
+        ],
+        [
+          "monthlyTotalExpenses",
+          300
+        ],
+        [
+          "monthlyNetBurn",
+          200
+        ],
+        [
+          "runwayMonths",
+          6.0
+        ],
+        [
+          "riskLevel",
+          "warning"
+        ]
+      ]
+    },
+    {
+      "name": "stage 4: custom scenarios, funding, variable costs, hiring and break-even (hand-calculated)",
+      "kind": "financial_plan",
+      "inputs": {
+        "monthlyRevenue": 1000,
+        "grossMarginPercent": 60,
+        "otherVariableCostPercent": 10,
+        "operatingExpenses": 200,
+        "payroll": 100,
+        "marketingCosts": 0,
+        "otherCosts": 0,
+        "openingCash": 1000,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 3,
+        "hires": [
+          {
+            "role": "Engineer",
+            "headcount": 2,
+            "monthlySalary": 50,
+            "employerCostPercent": 10,
+            "startMonth": 2
+          }
+        ],
+        "scenarios": {
+          "worst": {
+            "revenueGrowthPercent": 0,
+            "expenseGrowthPercent": 0,
+            "expenseAdjustmentPercent": 50,
+            "hiringCostAdjustmentPercent": 100
+          },
+          "base": {
+            "fundingRounds": [
+              {
+                "label": "Seed",
+                "amount": 500,
+                "month": 2
+              }
+            ]
+          },
+          "best": {
+            "revenueGrowthPercent": 10,
+            "expenseGrowthPercent": 0
+          }
+        }
+      },
+      "expect": [
+        [
+          "scenarioMode",
+          "custom"
+        ],
+        [
+          "scenarios.base.projection.0.variableCosts",
+          100
+        ],
+        [
+          "scenarios.base.projection.0.expenses",
+          800
+        ],
+        [
+          "scenarios.base.projection.0.netCashFlow",
+          200
+        ],
+        [
+          "scenarios.base.projection.1.hiringCosts",
+          110
+        ],
+        [
+          "scenarios.base.projection.1.netCashFlow",
+          90
+        ],
+        [
+          "scenarios.base.projection.1.funding",
+          500
+        ],
+        [
+          "scenarios.base.projection.1.closingCash",
+          1790
+        ],
+        [
+          "scenarios.base.projection.2.closingCash",
+          1880
+        ],
+        [
+          "scenarios.base.summary.totalFunding",
+          500
+        ],
+        [
+          "scenarios.base.summary.breakEvenMonth",
+          1
+        ],
+        [
+          "scenarios.base.breakEven.variableCostPercent",
+          50
+        ],
+        [
+          "scenarios.base.breakEven.contributionMarginPercent",
+          50
+        ],
+        [
+          "scenarios.base.breakEven.fixedCostsMonth1",
+          300
+        ],
+        [
+          "scenarios.base.breakEven.breakEvenRevenueMonth1",
+          600
+        ],
+        [
+          "scenarios.base.breakEven.revenueGapMonth1",
+          0
+        ],
+        [
+          "scenarios.base.annual.0.revenue",
+          3000
+        ],
+        [
+          "scenarios.base.annual.0.funding",
+          500
+        ],
+        [
+          "scenarios.base.annual.0.partial",
+          true
+        ],
+        [
+          "scenarios.worst.projection.0.operatingCosts",
+          450
+        ],
+        [
+          "scenarios.worst.projection.0.netCashFlow",
+          50
+        ],
+        [
+          "scenarios.worst.projection.1.hiringCosts",
+          220
+        ],
+        [
+          "scenarios.worst.projection.1.netCashFlow",
+          -170
+        ],
+        [
+          "scenarios.best.projection.1.revenue",
+          1100
+        ],
+        [
+          "scenarios.best.revenueGrowthPercent",
+          10
+        ],
+        [
+          "hiringImpact.headcount",
+          2
+        ],
+        [
+          "hiringImpact.monthlyCostAtFullHeadcount",
+          110
+        ],
+        [
+          "hiringImpact.totalHiringCost",
+          220
+        ],
+        [
+          "hiringImpact.endingCashWith",
+          1880
+        ],
+        [
+          "hiringImpact.endingCashWithout",
+          2100
+        ],
+        [
+          "hiringImpact.endingCashChange",
+          -220
+        ]
+      ]
+    },
+    {
+      "name": "stage 4: break-even not reachable when variable costs exceed revenue",
+      "kind": "financial_plan",
+      "inputs": {
+        "monthlyRevenue": 1000,
+        "grossMarginPercent": 20,
+        "otherVariableCostPercent": 80,
+        "operatingExpenses": 200,
+        "payroll": 100,
+        "marketingCosts": 0,
+        "otherCosts": 0,
+        "openingCash": 1000,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 3
+      },
+      "expect": [
+        [
+          "scenarios.base.breakEven.contributionMarginPercent",
+          -60
+        ],
+        [
+          "scenarios.base.breakEven.possible",
+          false
+        ],
+        [
+          "scenarios.base.breakEven.breakEvenRevenueMonth1",
+          null
+        ],
+        [
+          "scenarios.base.breakEven.breakEvenMonth",
+          null
+        ]
+      ]
+    },
+    {
+      "name": "stage 4: runway gross and net burn",
+      "kind": "runway",
+      "inputs": {
+        "cashAvailable": 1000,
+        "monthlyRevenue": 100,
+        "monthlyExpenses": 300,
+        "monthlyPayroll": 0,
+        "monthlyOtherCosts": 0,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 12
+      },
+      "expect": [
+        [
+          "monthlyGrossBurn",
+          300
+        ],
+        [
+          "monthlyNetBurn",
+          200
+        ],
+        [
+          "runwayMonths",
+          5
+        ],
+        [
+          "projectedRunwayMonths",
+          5
+        ]
+      ]
+    },
+    {
+      "name": "stage 4: funding round month must be inside 1\u201360",
+      "kind": "financial_plan",
+      "inputs": {
+        "monthlyRevenue": 1000,
+        "grossMarginPercent": 60,
+        "otherVariableCostPercent": 10,
+        "operatingExpenses": 200,
+        "payroll": 100,
+        "marketingCosts": 0,
+        "otherCosts": 0,
+        "openingCash": 1000,
+        "revenueGrowthPercent": 0,
+        "expenseGrowthPercent": 0,
+        "forecastMonths": 3,
+        "hires": [
+          {
+            "role": "Engineer",
+            "headcount": 2,
+            "monthlySalary": 50,
+            "employerCostPercent": 10,
+            "startMonth": 2
+          }
+        ],
+        "scenarios": {
+          "worst": {
+            "revenueGrowthPercent": 0,
+            "expenseGrowthPercent": 0,
+            "expenseAdjustmentPercent": 50,
+            "hiringCostAdjustmentPercent": 100
+          },
+          "base": {
+            "fundingRounds": [
+              {
+                "amount": 500,
+                "month": 0
+              }
+            ]
+          },
+          "best": {
+            "revenueGrowthPercent": 10,
+            "expenseGrowthPercent": 0
+          }
+        }
+      },
+      "error": "month must be a whole number"
+    }
+  ]
+}

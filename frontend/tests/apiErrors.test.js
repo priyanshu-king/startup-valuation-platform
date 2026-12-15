@@ -48,3 +48,16 @@ test('gives actionable messages for authentication, CSRF, conflict, and rate-lim
     assert.match(error.message, message)
   }
 })
+
+test('uses safe server messages for login failures, bad requests and plain-text validation errors', () => {
+  const login = createApiError({ config: { url: '/auth/login' }, response: { status: 401, data: { detail: 'Email or password is incorrect.' } } })
+  assert.equal(login.message, 'Email or password is incorrect.')
+  const expired = createApiError({ config: { url: '/reports' }, response: { status: 401, data: { detail: 'Sign in is required.' } } })
+  assert.match(expired.message, /session has expired/)
+  const bad = createApiError({ config: { url: '/account/password' }, response: { status: 400, data: { detail: 'Your current password is incorrect.' } } })
+  assert.equal(bad.message, 'Your current password is incorrect.')
+  const limit = createApiError({ config: { url: '/scenarios' }, response: { status: 409, data: { detail: 'You can save up to 200 scenarios.' } } })
+  assert.equal(limit.message, 'You can save up to 200 scenarios.')
+  const planning = createApiError({ config: { url: '/scenarios' }, response: { status: 422, data: { detail: 'Funding amount must be greater than zero.' } } })
+  assert.equal(planning.message, 'Funding amount must be greater than zero.')
+})

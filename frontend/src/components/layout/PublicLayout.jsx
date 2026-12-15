@@ -1,27 +1,24 @@
 import { Outlet, useLocation } from 'react-router-dom'
-import Navbar from '@/components/landing/Navbar'
-import Footer from '@/components/landing/Footer'
+import SiteNav from '@/components/site/SiteNav'
+import SiteFooter from '@/components/site/SiteFooter'
+
+const TITLES = {
+  '/sample-report': 'Illustrative sample report',
+  '/roadmap': 'Startup roadmap builder',
+  '/roadmap/new': 'Create a startup roadmap',
+}
 
 export default function PublicLayout() {
   const { pathname } = useLocation()
-  const title = {
-    '/features': 'Features',
-    '/methodology': 'Valuation methodology',
-    '/sample-report': 'Illustrative sample report',
-    '/pricing': 'Pricing',
-    '/faq': 'Frequently asked questions',
-    '/roadmap': 'Startup roadmap builder',
-    '/roadmap/new': 'Create a startup roadmap',
-  }[pathname]
-
+  const title = TITLES[pathname]
   return (
-    <div className="landing-shell">
-      <Navbar />
-      <main className="sv-public-route">
+    <div className="lp landing-shell">
+      <SiteNav />
+      <main className="lp-page sv-public-route">
         {title && <h1 className="sv-route-title">{title}</h1>}
         <Outlet />
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   )
 }

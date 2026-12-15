@@ -10,13 +10,14 @@ import {
   ResponsiveContainer, Tooltip,
 } from 'recharts'
 import {
-  TrendingUp, Shield, Target, AlertTriangle,
+  TrendingUp, Target, AlertTriangle,
   CheckCircle2, Info, ChevronDown, ChevronUp,
-  BarChart2, Zap, Award,
+  BarChart2, Zap,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Button from '@/components/ui/Button'
-import { CardGlass, Card } from '@/components/ui/Card'
+import { CardGlass } from '@/components/ui/Card'
+import { describeInputStatus } from '@/services/valuationInputs'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -31,12 +32,6 @@ function scoreColor(s) {
   return 'text-red-400'
 }
 
-function scoreRing(s) {
-  if (s >= 75) return 'from-emerald-500 to-emerald-400'
-  if (s >= 50) return 'from-amber-500 to-amber-400'
-  return 'from-red-500 to-red-400'
-}
-
 function scoreLabel(s) {
   if (s >= 80) return 'Excellent'
   if (s >= 65) return 'Good'
@@ -47,7 +42,7 @@ function scoreLabel(s) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function ScoreRing({ score, label, icon: Icon, color }) {
+function ScoreRing({ score, label }) {
   const r = 36
   const circ = 2 * Math.PI * r
   const offset = circ - (score / 100) * circ
@@ -56,7 +51,7 @@ function ScoreRing({ score, label, icon: Icon, color }) {
     <CardGlass className="p-5 flex flex-col items-center gap-3 text-center">
       <div className="relative w-24 h-24">
         <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-          <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="10" />
+          <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="10" />
           <circle
             cx="50" cy="50" r={r}
             fill="none"
@@ -69,8 +64,8 @@ function ScoreRing({ score, label, icon: Icon, color }) {
           />
           <defs>
             <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#3d5af1" />
-              <stop offset="100%" stopColor="#8b5cf6" />
+              <stop offset="0%" stopColor="#8b5cf6" />
+              <stop offset="100%" stopColor="#3b82f6" />
             </linearGradient>
           </defs>
         </svg>
@@ -98,6 +93,9 @@ function MethodCard({ method }) {
           {method.value_crore != null && (
             <p className="text-lg font-bold text-brand-400 mt-1">{crore(method.value_crore)}</p>
           )}
+          {method.weight > 0 && (
+            <p className="text-xs text-white/40 mt-1">Averaged into the base · {Math.round(method.weight * 100)}% weight</p>
+          )}
         </div>
         {method.note && (
           <button
@@ -117,6 +115,25 @@ function MethodCard({ method }) {
   )
 }
 
+// Results saved before the "role" field existed are recognised by name.
+const isCap = (m) => m.role === 'cap' || m.method_name === 'Market Penetration Ceiling'
+
+function MarketCap({ cap, base }) {
+  if (!cap?.applicable || cap.value_crore == null) return null
+  const binding = base >= cap.value_crore - 0.005
+  return (
+    <div className="mt-3 border border-dashed border-white/15 rounded-xl p-4 flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <p className="text-sm font-medium text-white">Market-size cap <span className="text-white/40 font-normal">· upper limit, not averaged</span></p>
+        <p className="text-xs text-white/40 mt-1 leading-relaxed">{cap.note}</p>
+      </div>
+      <p className="text-sm font-semibold text-white/70">
+        {crore(cap.value_crore)} <span className={binding ? 'text-amber-400' : 'text-emerald-400'}>{binding ? '· applied' : '· not reached'}</span>
+      </p>
+    </div>
+  )
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function ValuationResults({ result, onReset }) {
@@ -127,6 +144,7 @@ export default function ValuationResults({ result, onReset }) {
     method_breakdown, strengths, risks,
     ai_analysis, is_pre_revenue, disclaimer, assumptions,
   } = result
+  const inputStatus = describeInputStatus(assumptions?.input_status)
 
   const radarData = [
     { subject: 'Financial Health', A: financial_health_score },
@@ -146,7 +164,7 @@ export default function ValuationResults({ result, onReset }) {
         {is_pre_revenue && (
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-sm font-medium mb-5 ml-2">
             <Info className="w-4 h-4" />
-            Pre-Revenue — Berkus Method Applied
+            Pre-revenue — Berkus-inspired estimate
           </div>
         )}
         <h2 className="text-3xl sm:text-4xl font-bold text-white mb-2">
@@ -166,7 +184,7 @@ export default function ValuationResults({ result, onReset }) {
             <p className="text-2xl font-bold text-white/70">{crore(valuation_low)}</p>
           </div>
           <div className="pb-1">
-            <p className="text-xs text-brand-400 mb-1 font-semibold">Base (Most Likely)</p>
+            <p className="text-xs text-brand-400 mb-1 font-semibold">Base case</p>
             <p className="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-brand-400 to-accent-400 bg-clip-text text-transparent">
               {crore(valuation_base)}
             </p>
@@ -216,25 +234,25 @@ export default function ValuationResults({ result, onReset }) {
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <RadarChart data={radarData}>
-              <PolarGrid stroke="rgba(255,255,255,0.06)" />
+              <PolarGrid stroke="rgba(255,255,255,0.08)" />
               <PolarAngleAxis
                 dataKey="subject"
-                tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
+                tick={{ fill: '#9997ae', fontSize: 11 }}
               />
               <Radar
                 name="Score"
                 dataKey="A"
-                stroke="#3d5af1"
-                fill="#3d5af1"
+                stroke="#8b5cf6"
+                fill="#8b5cf6"
                 fillOpacity={0.25}
                 strokeWidth={2}
               />
               <Tooltip
                 contentStyle={{
-                  background: '#1e2535',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: '#14141c',
+                  border: '1px solid #2a2a3a',
                   borderRadius: 12,
-                  color: '#fff',
+                  color: '#ecebf5',
                   fontSize: 12,
                 }}
               />
@@ -249,10 +267,11 @@ export default function ValuationResults({ result, onReset }) {
           <Target className="w-4 h-4" /> Valuation Method Breakdown
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {method_breakdown.map((m) => (
+          {method_breakdown.filter((m) => !isCap(m)).map((m) => (
             <MethodCard key={m.method_name} method={m} />
           ))}
         </div>
+        <MarketCap cap={method_breakdown.find(isCap)} base={valuation_base} />
       </div>
 
       {/* Strengths & Risks */}
@@ -363,6 +382,49 @@ export default function ValuationResults({ result, onReset }) {
         </CardGlass>
       )}
 
+      {/* Confidence limitations */}
+      {Array.isArray(assumptions?.limitations) && (
+        <CardGlass className="p-5">
+          <h3 className="text-sm font-semibold text-white/40 uppercase tracking-widest mb-3 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4" /> Confidence & limitations
+          </h3>
+          {inputStatus ? (
+            <div className="mb-3 space-y-1">
+              <p className="text-sm text-white/70">
+                Input completeness: <strong>{assumptions.data_completeness_percent}%</strong>
+                <span className="text-white/45"> · {inputStatus.summary}</span>
+              </p>
+              {inputStatus.missing.length > 0 && (
+                <p className="text-sm text-white/70">Not entered: <span className="text-white/45">{inputStatus.missing.join(', ')}</span></p>
+              )}
+              {inputStatus.zeros.length > 0 && (
+                <p className="text-sm text-white/70">Entered as 0: <span className="text-white/45">{inputStatus.zeros.join(', ')}</span></p>
+              )}
+              {inputStatus.notApplicable.length > 0 && (
+                <p className="text-sm text-white/70">Not applicable: <span className="text-white/45">{inputStatus.notApplicable.join(', ')}</span></p>
+              )}
+            </div>
+          ) : assumptions.data_completeness_percent != null && (
+            <p className="text-sm text-white/70 mb-3">
+              Input completeness: <strong>{assumptions.data_completeness_percent}%</strong>
+              {assumptions.missing_inputs?.length > 0 && (
+                <span className="text-white/45"> · Left at zero: {assumptions.missing_inputs.join(', ')}</span>
+              )}
+            </p>
+          )}
+          <ul className="space-y-1.5">
+            {assumptions.limitations.map((note) => (
+              <li key={note} className="text-sm text-white/60 flex items-start gap-2">
+                <span className="text-amber-400 mt-0.5">•</span> {note}
+              </li>
+            ))}
+          </ul>
+          {assumptions.verification_status && (
+            <p className="text-xs text-amber-400/80 mt-3">{assumptions.verification_status}</p>
+          )}
+        </CardGlass>
+      )}
+
       {/* Disclaimer */}
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
         <p className="text-xs text-amber-400/80 leading-relaxed flex items-start gap-2">
@@ -376,6 +438,14 @@ export default function ValuationResults({ result, onReset }) {
         <Button onClick={onReset} variant="secondary" size="lg">
           Calculate Another
         </Button>
+        <Link to="/app/reports">
+          <Button variant="secondary" size="lg">View saved report</Button>
+        </Link>
+        {result.company_id && (
+          <Link to={`/app/valuation/lab?company=${result.company_id}`}>
+            <Button variant="secondary" size="lg">Open in Valuation Lab</Button>
+          </Link>
+        )}
         <Link to="/">
           <Button variant="ghost" size="lg">← Back to Home</Button>
         </Link>

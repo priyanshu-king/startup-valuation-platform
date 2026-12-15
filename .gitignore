@@ -106,4 +106,13 @@ logs/
 ehthumbs.db
 Desktop.ini
 .vercel
+.netlify
 .env*
+
+# --- Backups, database dumps and generated reports (never commit) ---
+backups/
+*.dump
+*.dump.manifest.json
+staging-report*.json
+*.zip
+coverage/

@@ -1,6 +1,6 @@
 """Authentication and CSRF dependencies for private API routes."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -30,7 +30,16 @@ async def get_current_session(
         expiry = expiry.replace(tzinfo=timezone.utc)
     if expiry <= datetime.now(timezone.utc):
         await db.delete(session)
+        # Commit now: the 401 below makes the request's session roll back, which
+        # previously left every expired session row in place.
+        await db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is invalid or expired.")
+    now = datetime.now(timezone.utc)
+    last_seen = session.last_seen_at
+    if last_seen is not None and last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=timezone.utc)
+    if last_seen is None or now - last_seen > timedelta(minutes=5):  # throttled to avoid a write per request
+        session.last_seen_at = now
     return session
 
 
@@ -41,6 +50,10 @@ async def get_current_user(
     user = await db.get(User, session.user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is invalid or expired.")
+    if settings.email_verification_required and user.email_verified_at is None:
+        # Sessions are not issued to unverified accounts when verification is required;
+        # this also covers sessions created before the requirement was switched on.
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verify your email address to continue.")
     return user
 
 

@@ -1,6 +1,9 @@
 import { cloneElement, useEffect, useId, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import RoadmapView from '@/components/roadmap/RoadmapView'
+import { useAuth } from '@/contexts/AuthContext'
+import { roadmapsApi } from '@/services/api'
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Download, Printer, RotateCcw, Save } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { generateRoadmap } from '@/services/roadmapGenerator'
 import { ROADMAP_EXAMPLES } from '@/services/roadmapExamples'
 
@@ -27,6 +30,8 @@ const INITIAL_VALUES = {
   teamSize: '',
   skills: '',
   launchTimeline: '',
+  background: '',
+  industry: '',
 }
 
 function Field({ label, optional = false, hint, children }) {
@@ -40,165 +45,14 @@ function Field({ label, optional = false, hint, children }) {
   )
 }
 
-function RoadmapTask({ task, taskNames, onUpdate, onRemove }) {
-  return (
-    <article className="roadmap-task-card">
-      <div className="roadmap-task-card__top">
-        <span className={`roadmap-priority roadmap-priority--${task.priority}`}>{task.priority} priority</span>
-        <button type="button" className="roadmap-icon-button" onClick={onRemove} aria-label={`Remove ${task.title}`}>
-          <Trash2 size={15} />
-        </button>
-      </div>
-      <label className="roadmap-edit-label">
-        Task
-        <input value={task.title} onChange={(event) => onUpdate({ title: event.target.value })} />
-      </label>
-      <label className="roadmap-edit-label">
-        Instructions
-        <textarea value={task.instructions} onChange={(event) => onUpdate({ instructions: event.target.value, description: event.target.value })} rows={3} />
-      </label>
-      <div className="roadmap-task-meta">
-        <span>~{task.estimatedHours} effort hours · estimate</span>
-        <span>Target {task.targetDate}</span>
-      </div>
-      <p className="roadmap-task-detail"><strong>Finish when:</strong> {task.completionCriteria}</p>
-      <p className="roadmap-task-detail"><strong>Measure:</strong> {task.successMetric}</p>
-      <p className="roadmap-task-detail"><strong>Skills/resources:</strong> {task.requiredSkills.join(', ')}</p>
-      <p className="roadmap-task-cost">{task.costNote}</p>
-      {task.dependencies.length > 0 && (
-        <p className="roadmap-task-dependency">Depends on: {task.dependencies.map((id) => taskNames[id] ?? id).join(', ')}</p>
-      )}
-      {task.tool && <Link className="roadmap-task-tool" to={task.tool.href}>{task.tool.label} <ArrowRight size={14} /></Link>}
-    </article>
-  )
-}
-
-function GeneratedRoadmap({ roadmap, setRoadmap, onReset }) {
-  const taskCount = roadmap.tasks.length
-  const handleUpdate = (phaseId, taskId, updates) => {
-    setRoadmap((current) => {
-      const phases = current.phases.map((phase) => phase.id === phaseId
-        ? { ...phase, tasks: phase.tasks.map((task) => task.id === taskId ? { ...task, ...updates } : task) }
-        : phase)
-      return { ...current, phases, tasks: phases.flatMap((phase) => phase.tasks) }
-    })
-  }
-  const handleRemove = (phaseId, taskId) => {
-    setRoadmap((current) => {
-      const phases = current.phases.map((phase) => phase.id === phaseId
-        ? { ...phase, tasks: phase.tasks.filter((task) => task.id !== taskId) }
-        : phase)
-      const remainingIds = new Set(phases.flatMap((phase) => phase.tasks.map((task) => task.id)))
-      const cleanedPhases = phases.map((phase) => ({
-        ...phase,
-        tasks: phase.tasks.map((task) => ({
-          ...task,
-          dependencies: task.dependencies.filter((dependency) => remainingIds.has(dependency)),
-        })),
-      }))
-      return { ...current, phases: cleanedPhases, tasks: cleanedPhases.flatMap((phase) => phase.tasks) }
-    })
-  }
-  const handleAdd = (phase) => {
-    setRoadmap((current) => {
-      const task = {
-        id: `custom-${Date.now()}`,
-        title: 'Add your next action',
-        description: '',
-        instructions: '',
-        estimatedHours: 0,
-        startDate: new Date().toISOString().slice(0, 10),
-        targetDate: new Date().toISOString().slice(0, 10),
-        dependencies: [],
-        priority: 'medium',
-        requiredSkills: [],
-        costEstimateInr: null,
-        costNote: 'Enter costs only when supported by a quote or your own budget assumption.',
-        completionCriteria: 'Describe a clear, observable completion condition.',
-        successMetric: 'Choose a measure that reflects an actual outcome.',
-        status: 'not_started',
-        tool: null,
-      }
-      const phases = current.phases.map((item) => item.id === phase.id
-        ? { ...item, tasks: [...item.tasks, task] }
-        : item)
-      return { ...current, phases, tasks: phases.flatMap((item) => item.tasks) }
-    })
-  }
-  const taskNames = Object.fromEntries(roadmap.tasks.map((task) => [task.id, task.title]))
-
-  return (
-    <div className="roadmap-result">
-      <div className="roadmap-result__heading">
-        <div>
-          <p className="roadmap-eyebrow"><span /> Editable draft · not saved</p>
-          <h1>{roadmap.title}</h1>
-          <p>{roadmap.categoryLabel} · {roadmap.businessModel} · {roadmap.stage} stage</p>
-        </div>
-        <button type="button" className="roadmap-button roadmap-button--outline" onClick={onReset}>
-          <RotateCcw size={15} /> Start over
-        </button>
-      </div>
-
-      <div className="roadmap-summary-grid">
-        <div><span>Plan effort</span><strong>~{roadmap.totalEstimatedHours} hours</strong></div>
-        <div><span>At your availability</span><strong>~{roadmap.totalEstimatedWeeks} weeks</strong></div>
-        <div><span>Draft actions</span><strong>{taskCount} tasks</strong></div>
-        <div><span>Target date estimate</span><strong>{roadmap.targetDate}</strong></div>
-      </div>
-      <div className="roadmap-information">
-        <CircleAlert size={17} />
-        <p>This editable roadmap draft exists only in this page session. Roadmap saving and progress tracking are not implemented. Task completion is not inferred.</p>
-      </div>
-      <div className="roadmap-guidance"><strong>Fit for your business:</strong> {roadmap.categoryGuidance}</div>
-      <div className="roadmap-guidance"><strong>Stage focus:</strong> {roadmap.stageGuidance}</div>
-
-      <section className="roadmap-plan" aria-label="Generated startup roadmap">
-        {roadmap.phases.map((phase, phaseIndex) => (
-          <section className="roadmap-phase" key={phase.id}>
-            <header className="roadmap-phase__heading">
-              <span>{String(phaseIndex + 1).padStart(2, '0')}</span>
-              <div><h2>{phase.name}</h2><p>{phase.milestone}</p></div>
-              <time dateTime={phase.targetDate}>{phase.targetDate}</time>
-            </header>
-            <div className="roadmap-task-list">
-              {phase.tasks.map((task) => (
-                <RoadmapTask
-                  key={task.id}
-                  task={task}
-                  taskNames={taskNames}
-                  onUpdate={(updates) => handleUpdate(phase.id, task.id, updates)}
-                  onRemove={() => handleRemove(phase.id, task.id)}
-                />
-              ))}
-              <button type="button" className="roadmap-add-task" onClick={() => handleAdd(phase)}>
-                <Plus size={15} /> Add a task to {phase.name.toLowerCase()}
-              </button>
-            </div>
-          </section>
-        ))}
-      </section>
-
-      <section className="roadmap-assumptions">
-        <h2>Assumptions and limits</h2>
-        <ul>{roadmap.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
-        <p>{roadmap.costDisclosure}</p>
-        <p><strong>Resource note:</strong> {roadmap.resourceGuidance}</p>
-        <h3>Risks to review</h3>
-        <ul>{roadmap.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul>
-      </section>
-      <div className="roadmap-related-tools">
-        <h2>Use your actual numbers</h2>
-        <p>These links open existing tools. A roadmap action or completion never changes financial results automatically.</p>
-        <div>
-          <Link to="/app/financial-planner">Financial planner <ArrowRight size={14} /></Link>
-          <Link to="/app/runway">Runway calculator <ArrowRight size={14} /></Link>
-          <Link to="/valuation">Recalculate valuation <ArrowRight size={14} /></Link>
-          <Link to="/app/reports">Report history <ArrowRight size={14} /></Link>
-        </div>
-      </div>
-    </div>
-  )
+export function exportRoadmapJson(roadmap) {
+  const blob = new Blob([JSON.stringify(roadmap, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `${roadmap.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'roadmap'}.json`
+  anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export default function RoadmapWizardPage() {
@@ -208,6 +62,10 @@ export default function RoadmapWizardPage() {
   const [step, setStep] = useState(0)
   const [error, setError] = useState('')
   const [roadmap, setRoadmap] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   useEffect(() => {
     setValues({
@@ -269,9 +127,39 @@ export default function RoadmapWizardPage() {
     setError('')
   }
 
+  const save = async () => {
+    setSaving(true)
+    setSaveError('')
+    try {
+      const { data } = await roadmapsApi.create({ title: roadmap.title, inputs: values, content: roadmap })
+      navigate(`/app/roadmaps/${data.id}`, { state: { justSaved: true } })
+    } catch (requestError) {
+      setSaveError(requestError.message || 'The roadmap could not be saved.')
+      setSaving(false)
+    }
+  }
+
   if (roadmap) return (
     <main className="roadmap-builder roadmap-builder--result">
-      <GeneratedRoadmap roadmap={roadmap} setRoadmap={setRoadmap} onReset={startOver} />
+      {saveError && <div className="roadmap-form-error" role="alert"><CircleAlert size={17} />{saveError}</div>}
+      <RoadmapView
+        roadmap={roadmap}
+        setRoadmap={setRoadmap}
+        statusLabel={user ? 'Editable draft · not saved yet' : 'Editable draft · sign in to save'}
+        notice={user
+          ? 'Edit anything below, then save it to your account to keep it, track progress and download a PDF. Task completion is never inferred.'
+          : 'This draft lives only in this page until you sign in and save it. Task completion is never inferred.'}
+        actions={(
+          <>
+            {user
+              ? <button type="button" className="roadmap-button roadmap-button--primary" onClick={save} disabled={saving}><Save size={15} /> {saving ? 'Saving…' : 'Save to my account'}</button>
+              : <Link className="roadmap-button roadmap-button--primary" to="/login" state={{ from: { pathname: '/roadmap/new' } }}>Sign in to save</Link>}
+            <button type="button" className="roadmap-button roadmap-button--outline" onClick={() => exportRoadmapJson(roadmap)}><Download size={15} /> Export JSON</button>
+            <button type="button" className="roadmap-button roadmap-button--outline" onClick={() => window.print()}><Printer size={15} /> Print</button>
+            <button type="button" className="roadmap-button roadmap-button--outline" onClick={startOver}><RotateCcw size={15} /> Start over</button>
+          </>
+        )}
+      />
     </main>
   )
 
@@ -317,6 +205,9 @@ export default function RoadmapWizardPage() {
                   <option value="service">Service fees</option>
                   <option value="other">Other or undecided</option>
                 </select>
+              </Field>
+              <Field label="Industry" optional hint="For example education, food, logistics.">
+                <input maxLength={120} value={values.industry} onChange={(event) => update('industry', event.target.value)} placeholder="e.g. Education" />
               </Field>
               <Field label="Target customers" optional hint="If unsure, leave this blank; the plan will flag it for research.">
                 <input maxLength={300} value={values.targetCustomers} onChange={(event) => update('targetCustomers', event.target.value)} placeholder="e.g. Independent tutors in my city" />
@@ -364,6 +255,13 @@ export default function RoadmapWizardPage() {
               <Field label="Team size" optional hint="Include yourself if working alone.">
                 <input type="number" min="1" max="1000" step="1" value={values.teamSize} onChange={(event) => update('teamSize', event.target.value)} />
               </Field>
+              <Field label="Your background" optional hint="Shapes the suggested architecture: no-code first for non-technical founders.">
+                <select value={values.background} onChange={(event) => update('background', event.target.value)}>
+                  <option value="">Prefer not to say</option>
+                  <option value="technical">Technical — I can build software</option>
+                  <option value="non_technical">Non-technical — I would use no-code or hire help</option>
+                </select>
+              </Field>
               <Field label="Skills already available" optional hint="The generated plan will note these; it will not assume someone is assigned.">
                 <input maxLength={500} value={values.skills} onChange={(event) => update('skills', event.target.value)} placeholder="e.g. Design, sales, bookkeeping" />
               </Field>
@@ -381,7 +279,7 @@ export default function RoadmapWizardPage() {
             <div className="roadmap-review-box">
               <strong>Before generating</strong>
               <p>{values.category ? CATEGORY_OPTIONS.find(([value]) => value === values.category)?.[1] : 'Business type not selected'} · {values.stage} stage · {values.hoursPerWeek || '—'} hours/week</p>
-              <span>Your draft will be editable and available only in this browser page session. It will not be saved to an account.</span>
+              <span>You can edit the draft, then save it to your account (sign-in required) to track progress and download a PDF.</span>
             </div>
           </section>
         )}

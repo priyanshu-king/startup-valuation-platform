@@ -4,97 +4,115 @@ import { Check, Clock3 } from 'lucide-react'
 const FAQS = [
   {
     question: 'Does the valuation use market comparables?',
-    answer: 'No. The current engine uses your submitted figures and documented, illustrative assumptions. It does not retrieve or validate comparable-company or transaction data.',
-  },
-  {
-    question: 'Do I need an AI API key?',
-    answer: 'No. The valuation is calculated by the deterministic backend engine. AI is not required for the core calculation.',
+    answer: 'No. The engine uses your submitted figures and documented, illustrative stage multiples. It does not retrieve or validate comparable-company or transaction data, and every result shows its assumptions and limitations.',
   },
   {
     question: 'Is this a formal business appraisal?',
-    answer: 'No. Results are model-based estimates for discussion and planning. They are not certified valuations, investment advice, or a guarantee of future value.',
+    answer: 'No. Results are model-based estimates for planning and discussion. They are not certified valuations, investment advice, or a guarantee of future value.',
   },
   {
-    question: 'How are submitted valuations stored?',
-    answer: 'A valuation is saved to the configured database and associated with the signed-in account. Private result, history, and PDF endpoints verify ownership. Older records created before accounts existed remain unassigned and are not shown in report history.',
+    question: 'What is saved, and who can see it?',
+    answer: 'Valuations, planning scenarios, roadmaps and progress are saved to your account. Every private request is checked on the server against your account, so other users cannot read or change your records. You can export or delete everything from Settings.',
   },
   {
-    question: 'Are forecasts, scenario comparisons, and paid plans live?',
-    answer: 'The financial planner and runway calculator offer editable 1–36 month estimates, but their inputs remain in the browser session. Saved-scenario comparison, roadmap persistence, collaboration, billing, and paid plans are not available. Signed-in users can view their saved valuation report history and download PDFs.',
+    question: 'Do I need an AI API key?',
+    answer: 'No. Valuations and planning tools use deterministic formulas, and the roadmap builder uses transparent rule-based templates. No AI provider is required.',
+  },
+  {
+    question: 'Are paid plans available?',
+    answer: 'Not yet. Every tool is free during the preview. Pro and Advisor are planned; prices have not been decided, no payments are taken, and nothing is locked behind a paywall today.',
   },
 ]
 
-const PRICING_PLANS = [
+const TIERS = [
   {
     name: 'Free',
-    target: 'Founders exploring a model-based estimate',
-    features: [
-      'Valuation form and method breakdown',
-      'Financial planner and runway calculator',
-      'Private valuation report history and PDF downloads',
-      'Single-round fundraising and cap-table model',
-      'Deterministic roadmap builder with session-only drafts',
-      'Browser-saved readiness checklist',
-    ],
-    limits: 'No usage limit is configured in this build.',
-    status: 'Available now · no checkout',
+    price: '₹0',
+    priceNote: 'Free while in preview',
+    target: 'Founders exploring their numbers',
+    status: 'Available now',
     available: true,
   },
   {
     name: 'Pro',
-    target: 'Founders who need saved scenarios and exports',
-    features: ['Multi-scenario analysis', 'Server-saved plans', 'Advanced planning tools'],
-    limits: 'Not configured.',
-    status: 'Planned · not available',
+    price: 'Price not decided',
+    priceNote: 'No checkout yet',
+    target: 'Founders planning a raise',
+    status: 'Coming soon',
     available: false,
   },
   {
     name: 'Advisor',
-    target: 'Advisors working with multiple client companies',
-    features: ['Client workspaces', 'Shared reports', 'Advisor collaboration'],
-    limits: 'Not configured.',
-    status: 'Planned · not available',
-    available: false,
-  },
-  {
-    name: 'Business',
-    target: 'Teams coordinating company planning',
-    features: ['Team access and roles', 'Shared planning', 'Workspace controls'],
-    limits: 'Not configured.',
-    status: 'Planned · not available',
+    price: 'Price not decided',
+    priceNote: 'No checkout yet',
+    target: 'Advisors supporting several startups',
+    status: 'Coming soon',
     available: false,
   },
 ]
 
+// [feature, Free, Pro, Advisor]. "preview" = free today while in preview; "planned" = not built yet.
+const COMPARISON = [
+  ['Valuation with method breakdown', 'yes', 'yes', 'yes'],
+  ['Basic startup profile and results', 'yes', 'yes', 'yes'],
+  ['Financial planner (12/24 months)', 'preview', 'yes', 'yes'],
+  ['Runway analysis', 'preview', 'yes', 'yes'],
+  ['Best / base / worst scenario comparison', 'preview', 'yes', 'yes'],
+  ['Fundraising and cap table', 'preview', 'yes', 'yes'],
+  ['PDF reports', 'preview', 'yes', 'yes'],
+  ['Roadmap builder and progress tracking', 'preview', 'yes', 'yes'],
+  ['Multiple startup workspaces', 'no', 'no', 'planned'],
+  ['Advanced advisor reports', 'no', 'no', 'planned'],
+  ['Client collaboration', 'no', 'no', 'planned'],
+]
+const CELL = {
+  yes: ['Included', 'sv-cell--yes'],
+  preview: ['Free in preview', 'sv-cell--preview'],
+  planned: ['Planned', 'sv-cell--planned'],
+  no: ['—', 'sv-cell--no'],
+}
+
 export function PricingSection() {
   return (
-      <section id="pricing" className="sv-pricing sv-section">
-        <div className="sv-container sv-pricing__layout">
-          <div className="sv-section-heading sv-pricing__intro">
-            <p className="sv-eyebrow"><span /> Access & pricing</p>
-            <h2>Clear access. No fictional checkout.</h2>
-            <p>Only the current free-preview tools are available. No payment processing, prices, or paid entitlements are configured.</p>
-          </div>
-          <div className="sv-plan-grid">
-            {PRICING_PLANS.map((plan) => (
-              <article className={`sv-plan-card${plan.available ? ' sv-plan-card--available' : ''}`} key={plan.name}>
-                <header>
-                  <div><h3>{plan.name}</h3><span className={plan.available ? 'sv-plan__state sv-plan__state--live' : 'sv-plan__state'}>{plan.status}</span></div>
-                  {!plan.available && <Clock3 size={18} aria-hidden="true" />}
-                </header>
-                <p className="sv-plan-card__target">{plan.target}</p>
-                <ul>
-                  {plan.features.map((feature) => <li key={feature}><Check size={14} aria-hidden="true" />{feature}</li>)}
-                </ul>
-                <p className="sv-plan-card__limits"><strong>Usage:</strong> {plan.limits}</p>
-                {plan.available
-                  ? <Link className="sv-plan-card__action" to="/valuation">Open valuation</Link>
-                  : <button className="sv-plan-card__action" type="button" disabled aria-disabled="true">Coming soon</button>}
-              </article>
-            ))}
-          </div>
+    <section id="pricing" className="sv-pricing sv-section">
+      <div className="sv-container">
+        <div className="sv-section-heading sv-pricing__intro">
+          <p className="sv-eyebrow"><span /> Pricing</p>
+          <h2>Free while we build. Honest about what comes next.</h2>
+          <p>Every working tool is free during the preview. Pro and Advisor are planned — prices are not set, payments are not enabled, and no feature is locked today.</p>
         </div>
-      </section>
+        <div className="sv-plan-grid sv-plan-grid--three">
+          {TIERS.map((tier) => (
+            <article className={`sv-plan-card${tier.available ? ' sv-plan-card--available' : ''}`} key={tier.name}>
+              <header>
+                <div><h3>{tier.name}</h3><span className={tier.available ? 'sv-plan__state sv-plan__state--live' : 'sv-plan__state'}>{tier.status}</span></div>
+                {!tier.available && <Clock3 size={18} aria-hidden="true" />}
+              </header>
+              <p className="sv-plan-card__price">{tier.price}</p>
+              <p className="sv-plan-card__limits">{tier.priceNote}</p>
+              <p className="sv-plan-card__target">{tier.target}</p>
+              {tier.available
+                ? <Link className="sv-plan-card__action" to="/login">Start free</Link>
+                : <button className="sv-plan-card__action" type="button" disabled aria-disabled="true">Coming soon</button>}
+            </article>
+          ))}
+        </div>
+        <div className="sv-compare" role="region" aria-label="Plan comparison" tabIndex={0}>
+          <table>
+            <thead><tr><th scope="col">Feature</th>{TIERS.map((t) => <th scope="col" key={t.name}>{t.name}</th>)}</tr></thead>
+            <tbody>
+              {COMPARISON.map(([feature, ...cells]) => (
+                <tr key={feature}>
+                  <th scope="row">{feature}</th>
+                  {cells.map((cell, i) => <td key={i} className={CELL[cell][1]}>{cell === 'yes' ? <><Check size={14} aria-hidden="true" /> {CELL[cell][0]}</> : CELL[cell][0]}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="sv-pricing__note">Subscriptions are not implemented. When they are, this page will show real prices before anything is charged.</p>
+      </div>
+    </section>
   )
 }
 
@@ -117,9 +135,9 @@ export function FAQSection() {
             <div className="sv-faq__security" id="security">
               <span>Privacy & security</span>
               <p>
-                Authentication uses revocable database-backed sessions and owner-scoped valuation and report endpoints.
-                Production HTTPS, database access, backups, retention, recovery, and deployment monitoring still depend
-                on operator configuration. Review the deployment checklist before using sensitive financial records.
+                Passwords are hashed with Argon2, sessions are revocable HttpOnly cookies, and every private record is
+                checked against your account on the server. You can see and sign out active sessions, export your data,
+                or delete your account at any time from Settings.
               </p>
             </div>
           </div>

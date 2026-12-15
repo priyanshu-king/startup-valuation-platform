@@ -3,7 +3,9 @@
  */
 import { NumberField } from '@/components/ui/FormField'
 
-export default function StepBusiness({ data, errors, onChange }) {
+export default function StepBusiness({ data, errors, onChange, onEdit }) {
+  // Any typing marks the field as entered, even re-typing the value already shown (React skips onChange then).
+  const edit = (field) => () => onEdit?.(field)
   const setNum = (field) => (e) =>
     onChange({ ...data, [field]: e.target.value === '' ? '' : Number(e.target.value) })
   const setInt = (field) => (e) =>
@@ -16,7 +18,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         hint="Paying customers today"
         placeholder="e.g. 150"
         value={data.total_customers}
-        onChange={setInt('total_customers')}
+        onChange={setInt('total_customers')} onInput={edit('total_customers')}
         error={errors.total_customers}
       />
 
@@ -25,7 +27,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         hint="Unique active users in past 30 days"
         placeholder="e.g. 1200"
         value={data.monthly_active_users}
-        onChange={setInt('monthly_active_users')}
+        onChange={setInt('monthly_active_users')} onInput={edit('monthly_active_users')}
         error={errors.monthly_active_users}
       />
 
@@ -35,7 +37,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         prefix="₹"
         placeholder="e.g. 50000"
         value={data.cac}
-        onChange={setNum('cac')}
+        onChange={setNum('cac')} onInput={edit('cac')}
         error={errors.cac}
       />
 
@@ -45,7 +47,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         prefix="₹"
         placeholder="e.g. 250000"
         value={data.ltv}
-        onChange={setNum('ltv')}
+        onChange={setNum('ltv')} onInput={edit('ltv')}
         error={errors.ltv}
       />
 
@@ -55,7 +57,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         prefix="%"
         placeholder="e.g. 2.5"
         value={data.churn_rate}
-        onChange={setNum('churn_rate')}
+        onChange={setNum('churn_rate')} onInput={edit('churn_rate')}
         error={errors.churn_rate}
       />
 
@@ -65,7 +67,7 @@ export default function StepBusiness({ data, errors, onChange }) {
         prefix="₹"
         placeholder="e.g. 28000"
         value={data.arpu}
-        onChange={setNum('arpu')}
+        onChange={setNum('arpu')} onInput={edit('arpu')}
         error={errors.arpu}
       />
     </div>

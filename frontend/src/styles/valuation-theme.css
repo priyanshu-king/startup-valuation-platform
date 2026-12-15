@@ -1,0 +1,57 @@
+/*
+ * Light "cream & forest" theme for the Tailwind-based valuation flow and its
+ * shared UI kit. Scoped to `.sv-light` so the original utility classes keep
+ * working while the page matches the rest of the product.
+ */
+.sv-light {
+  --ink: #252921;
+  --muted: #72756b;
+  --line: #d9d7cc;
+  --card: #fbfaf6;
+  --paper: #f3f0e8;
+  color: var(--ink);
+}
+.sv-light.bg-surface-900, .sv-light .bg-surface-900 { background-color: var(--paper) !important; }
+.sv-light .bg-surface-900\/90 { background-color: rgba(243, 240, 232, .92) !important; }
+.sv-light .bg-surface-800, .sv-light .bg-surface-800\/60, .sv-light .bg-surface-800\/50,
+.sv-light .bg-surface-700 { background-color: var(--card) !important; }
+.sv-light .bg-white\/8, .sv-light .bg-white\/10, .sv-light .bg-white\/12 { background-color: #ffffff !important; }
+
+.sv-light .text-white { color: var(--ink) !important; }
+.sv-light .text-white\/70, .sv-light .text-white\/60 { color: #4d5248 !important; }
+.sv-light .text-white\/50, .sv-light .text-white\/45, .sv-light .text-white\/40 { color: var(--muted) !important; }
+.sv-light .text-white\/35, .sv-light .text-white\/30, .sv-light .text-white\/25 { color: #8f9287 !important; }
+.sv-light .placeholder-white\/25::placeholder, .sv-light input::placeholder, .sv-light textarea::placeholder { color: #a3a598 !important; }
+
+.sv-light .border-white\/8, .sv-light .border-white\/10, .sv-light .border-white\/15,
+.sv-light .border-white\/16, .sv-light .border-white\/25 { border-color: var(--line) !important; }
+.sv-light .ring-white\/20, .sv-light .ring-white\/25 { --tw-ring-color: var(--line) !important; }
+
+.sv-light .text-brand-400, .sv-light .text-brand-300 { color: #356346 !important; }
+.sv-light .text-emerald-400 { color: #2c6b45 !important; }
+.sv-light .text-amber-400, .sv-light .text-amber-400\/80 { color: #8a5a12 !important; }
+.sv-light .text-red-400 { color: #9a3b2e !important; }
+.sv-light .text-red-300\/70 { color: #a86257 !important; }
+
+/* Buttons and gradients keep white text on the green background. */
+.sv-light .bg-brand-500, .sv-light .bg-gradient-to-r.from-brand-500, .sv-light .bg-gradient-to-br.from-brand-500 { color: #fff; }
+.sv-light .bg-brand-500 .text-white, .sv-light [class*='from-brand-5'] .text-white,
+.sv-light button[class*='from-brand'], .sv-light button.bg-brand-500 { color: #fff !important; }
+.sv-light .bg-clip-text.text-transparent { color: transparent !important; }
+
+/* Form controls in the shared UI kit. */
+.sv-light input, .sv-light select, .sv-light textarea { color: var(--ink); }
+.sv-light select option { color: var(--ink); background: #fff; }
+
+/* Cards: subtle paper shadow instead of a dark glow. */
+.sv-light .shadow-card, .sv-light .shadow-card-lg { box-shadow: 0 1px 2px rgba(37, 41, 33, .06), 0 8px 24px rgba(37, 41, 33, .05) !important; }
+.sv-light .backdrop-blur-sm, .sv-light .backdrop-blur-xl { backdrop-filter: none; }
+
+/* Embedded inside the workspace: let the page sit on the workspace background. */
+.valuation-embedded.sv-light { background: transparent; }
+
+/* Charts (Recharts) inside results. */
+.sv-light .recharts-polar-grid-angle line, .sv-light .recharts-polar-grid-concentric polygon { stroke: var(--line); }
+.sv-light .recharts-polar-angle-axis-tick text { fill: var(--muted); }
+.sv-light .card-glass { background: var(--card) !important; border-color: var(--line) !important; box-shadow: 0 1px 2px rgba(37, 41, 33, .06), 0 8px 24px rgba(37, 41, 33, .05) !important; }
+.sv-light .text-white\/6 { color: #e2dfd4 !important; }

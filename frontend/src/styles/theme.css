@@ -1,0 +1,118 @@
+/*
+ * Startup Valuation design system — dark charcoal with violet, electric-blue
+ * and magenta accents. Loaded after every other stylesheet.
+ */
+:root {
+  --sv-serif: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  --sv-sans: Inter, system-ui, sans-serif;
+  --sv-bg: #0b0b10;
+  --sv-panel: #14141c;
+  --sv-raised: #1b1b26;
+  --sv-line: #2a2a3a;
+  --sv-ink: #ecebf5;
+  --sv-body: #c9c7da;
+  --sv-muted: #9997ae;
+  --sv-violet: #8b5cf6;
+  --sv-blue: #3b82f6;
+  --sv-magenta: #d946ef;
+  --sv-grad: linear-gradient(120deg, #7c3aed 0%, #3b82f6 55%, #22d3ee 100%);
+  --sv-grad-warm: linear-gradient(120deg, #a855f7 0%, #d946ef 50%, #3b82f6 100%);
+  --sv-radius: 14px;
+  --sv-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sv-display: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+html, body { background: var(--sv-bg); color: var(--sv-ink); }
+body { font-family: var(--sv-font); -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(139, 92, 246, .45); color: #fff; }
+:focus-visible { outline: 2px solid var(--sv-violet); outline-offset: 2px; }
+
+/* ── Workspace shell ─────────────────────────────────────────────────── */
+.app-workspace {
+  --workspace-bg: var(--sv-bg);
+  --workspace-ink: var(--sv-ink);
+  --workspace-muted: var(--sv-muted);
+  --workspace-border: var(--sv-line);
+  --workspace-green: var(--sv-violet);
+  --sv-serif: var(--sv-display);
+  background:
+    radial-gradient(900px 420px at 85% -120px, rgba(124, 58, 237, .16), transparent 70%),
+    radial-gradient(700px 360px at 10% -160px, rgba(59, 130, 246, .12), transparent 70%),
+    var(--sv-bg) !important;
+  color: var(--sv-ink);
+  font-family: var(--sv-font);
+}
+.app-workspace .workspace-sidebar { background: #0f0f16 !important; border-color: var(--sv-line) !important; }
+.app-workspace .workspace-topbar { background: rgba(11, 11, 16, .82) !important; backdrop-filter: blur(10px); border-color: var(--sv-line) !important; }
+.app-workspace .workspace-tool-card,
+.app-workspace .workspace-empty-state { background: var(--sv-panel) !important; border-color: var(--sv-line) !important; border-radius: var(--sv-radius); }
+.app-workspace .workspace-page__heading h1,
+.app-workspace .workspace-tool-card__heading h2 { font-family: var(--sv-display); letter-spacing: -.02em; font-weight: 650; }
+.app-workspace .workspace-page__heading h1 { font-size: clamp(28px, 3.2vw, 40px); }
+.app-workspace .workspace-nav__link { border-radius: 10px; transition: background .15s ease, color .15s ease; }
+.app-workspace .workspace-nav__link:hover { background: rgba(139, 92, 246, .10) !important; color: var(--sv-ink) !important; }
+.app-workspace .workspace-nav__link.is-active { background: linear-gradient(90deg, rgba(124, 58, 237, .32), rgba(59, 130, 246, .14)) !important; color: #fff !important; box-shadow: inset 2px 0 0 var(--sv-violet); }
+.app-workspace .workspace-brand__mark { background: var(--sv-grad) !important; color: #fff !important; }
+
+/* Primary actions: gradient; secondary: outlined */
+.app-workspace .workspace-tool-action,
+.app-workspace .workspace-primary-action,
+.app-workspace .roadmap-button--primary,
+.roadmap-builder .roadmap-button--primary,
+.app-workspace .segmented button[aria-pressed='true'],
+.app-workspace .segmented button[aria-selected='true'] {
+  background: var(--sv-grad) !important; color: #fff !important; border: 0 !important;
+  box-shadow: 0 6px 22px -8px rgba(124, 58, 237, .65);
+}
+.app-workspace .workspace-tool-action:hover:not(:disabled),
+.app-workspace .workspace-primary-action:hover { filter: brightness(1.08); }
+.app-workspace .workspace-secondary-button,
+.app-workspace .roadmap-button--outline,
+.roadmap-builder .roadmap-button--outline { border-color: var(--sv-line) !important; color: var(--sv-ink) !important; background: transparent !important; }
+.app-workspace .workspace-secondary-button:hover:not(:disabled) { border-color: var(--sv-violet) !important; }
+
+/* Inputs */
+.app-workspace input:not([type='checkbox']):not([type='range']),
+.app-workspace select, .app-workspace textarea,
+.roadmap-builder input, .roadmap-builder select, .roadmap-builder textarea {
+  background: #101018 !important; color: var(--sv-ink) !important; border-color: var(--sv-line) !important;
+}
+.app-workspace input:focus, .app-workspace select:focus, .app-workspace textarea:focus,
+.roadmap-builder input:focus, .roadmap-builder select:focus, .roadmap-builder textarea:focus {
+  border-color: var(--sv-violet) !important; box-shadow: 0 0 0 3px rgba(139, 92, 246, .22) !important; outline: none;
+}
+.app-workspace input[type='date']::-webkit-calendar-picker-indicator,
+.app-workspace input[type='month']::-webkit-calendar-picker-indicator { filter: invert(.85); }
+.app-workspace option { background: #14141c; color: var(--sv-ink); }
+
+/* Tables and metrics */
+.app-workspace .workspace-table thead th { background: #12121a !important; color: var(--sv-muted) !important; }
+.app-workspace .workspace-table td, .app-workspace .workspace-table th { border-color: var(--sv-line) !important; }
+.app-workspace .workspace-table tbody tr:hover { background: rgba(139, 92, 246, .05); }
+.app-workspace .workspace-tool-metrics > div { background: var(--sv-raised) !important; border-color: var(--sv-line) !important; border-radius: 12px; }
+.app-workspace .is-positive { color: #5eead4 !important; }
+.app-workspace .is-negative { color: #ff8f8f !important; }
+.app-workspace .progress-bar { background: #23232f; }
+.app-workspace .progress-bar > span, .roadmap-timeline__fill { background: var(--sv-grad) !important; }
+.roadmap-timeline__bar { background: rgba(139, 92, 246, .35) !important; }
+.roadmap-timeline__milestone { color: #c4b5fd !important; }
+.roadmap-architecture__node { background: rgba(139, 92, 246, .12) !important; border-color: rgba(139, 92, 246, .55) !important; color: #e4dcff !important; }
+.roadmap-architecture__arrow, .roadmap-architecture__grid strong { color: #b9a4ff !important; }
+
+/* Auth */
+.auth-page { background:
+  radial-gradient(800px 500px at 80% 10%, rgba(124, 58, 237, .28), transparent 65%),
+  radial-gradient(700px 500px at 10% 90%, rgba(59, 130, 246, .22), transparent 65%),
+  var(--sv-bg) !important; }
+.auth-card { background: rgba(20, 20, 28, .88) !important; border-color: var(--sv-line) !important; backdrop-filter: blur(8px); }
+.auth-card button[type='submit'] { background: var(--sv-grad) !important; color: #fff !important; border: 0 !important; }
+.auth-card input { background: #101018 !important; color: var(--sv-ink) !important; border-color: var(--sv-line) !important; }
+
+/* Roadmap builder (public) */
+.roadmap-builder { background:
+  radial-gradient(900px 420px at 90% -100px, rgba(124, 58, 237, .18), transparent 70%), var(--sv-bg) !important; color: var(--sv-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

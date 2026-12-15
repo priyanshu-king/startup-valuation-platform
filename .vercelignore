@@ -17,3 +17,10 @@ docs
 .env
 .env.*
 !.env.example
+# Backups, database dumps and generated reports
+backups
+*.dump
+*.dump.manifest.json
+staging-report*.json
+*.zip
+coverage

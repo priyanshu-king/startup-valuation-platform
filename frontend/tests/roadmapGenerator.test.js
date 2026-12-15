@@ -23,7 +23,11 @@ test('generates a deterministic, category-adapted roadmap with dependencies and 
 
   assert.equal(roadmap.generatedBy, 'deterministic-template')
   assert.equal(roadmap.categoryLabel, 'mobile app')
-  assert.ok(roadmap.phases.some((phase) => phase.name === 'Plan the finances'))
+  assert.deepEqual(roadmap.phases.map((phase) => phase.name), [
+    'Idea validation', 'Customer research', 'Competitor analysis', 'Business model and finances', 'MVP planning',
+    'Technology and architecture', 'Development milestones', 'Marketing strategy', 'Launch plan', 'Early growth',
+  ])
+  assert.equal(roadmap.architecture.type, 'technical')
   assert.ok(roadmap.tasks.some((task) => task.title === 'Test the mobile customer journey'))
   assert.equal(roadmap.tasks[0].startDate, '2026-10-28')
   assert.equal(roadmap.tasks[0].dependencies.length, 0)
@@ -77,4 +81,19 @@ test('rejects missing idea, invalid category, unsupported stage, and invalid ava
   assert.throws(() => generateRoadmap({ ...baseInput, hoursPerWeek: 0 }), /between 1 and 80 hours/)
   assert.throws(() => generateRoadmap({ ...baseInput, budgetInr: '-1' }), /non-negative INR/)
   assert.throws(() => generateRoadmap({ ...baseInput, teamSize: '1.5' }), /whole number/)
+  assert.throws(() => generateRoadmap({ ...baseInput, background: 'wizard' }), /technical or non-technical/)
+})
+
+test('architecture adapts to technical vs operational businesses and founder background', () => {
+  const technical = generateRoadmap({ ...baseInput, category: 'saas', background: 'technical' }, new Date('2026-10-28T00:00:00.000Z'))
+  assert.equal(technical.architecture.type, 'technical')
+  assert.deepEqual(technical.architecture.components.map((c) => c.layer), ['Frontend', 'Backend', 'Database', 'API structure', 'Authentication', 'Hosting and deployment'])
+  assert.match(technical.architecture.components[2].recommendation, /PostgreSQL/)
+
+  const noCode = generateRoadmap({ ...baseInput, category: 'saas', background: 'non_technical' }, new Date('2026-10-28T00:00:00.000Z'))
+  assert.match(noCode.architecture.components[0].recommendation, /No-code/)
+
+  const service = generateRoadmap({ ...baseInput, category: 'local_service', idea: 'A home bicycle repair service for busy commuters in the city.' }, new Date('2026-10-28T00:00:00.000Z'))
+  assert.equal(service.architecture.type, 'operational')
+  assert.ok(service.architecture.components.some((c) => c.layer === 'Payments and invoicing'))
 })

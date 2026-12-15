@@ -58,6 +58,10 @@ BASE_DISCOUNT = 0.10   # 10% risk haircut on high scenario
 INR_CRORE = 1.0        # All values are already in INR crore in outputs
 
 
+# Bump when a scoring or valuation formula changes; see docs/FORMULAS.md.
+FORMULA_VERSION = "2026-12-stage1"
+
+
 def _safe_div(numerator: float, denominator: float, default: float = 0.0) -> float:
     """Division that never raises ZeroDivisionError."""
     if denominator == 0 or math.isnan(denominator) or math.isinf(denominator):
@@ -79,7 +83,13 @@ class ValuationEngine:
     Call compute() with a ValuationRequest to get a full ValuationResponse.
     """
 
-    def compute(self, req: ValuationRequest) -> Dict[str, Any]:
+    def compute(self, req: ValuationRequest, provided: Optional[set] = None) -> Dict[str, Any]:
+        # `provided` = metric fields the user actually entered. Not entered
+        # fields count as 0 in every formula and score (unchanged behaviour);
+        # they are only reported differently in the confidence section.
+        if provided is None:
+            provided = req.provided_fields()
+        req = req.with_missing_as_zero()
         profile    = req.profile
         financials = req.financials
         business   = req.business
@@ -142,12 +152,21 @@ class ValuationEngine:
             ceiling = som_crore * 0.25   # max 25% of SOM as valuation
             if base > ceiling:
                 base = ceiling
-                for m in methods:
-                    if m.method_name == "Market Penetration Ceiling":
-                        m.note += " (ceiling applied)"
+                # _market_ceiling's note already says when the cap binds.
 
         low  = base * 0.75
         high = base * 1.35
+
+        # Reported weights must match the arithmetic actually used: the base is
+        # a simple average of the pooled methods; the ceiling is a cap only.
+        pooled = [m for m in methods if m.applicable and m.value_crore is not None
+                  and m.method_name != "Market Penetration Ceiling"]
+        for m in methods:
+            m.weight = round(1 / len(pooled), 4) if m in pooled else 0.0
+
+        limitations = self._limitations(financials, business, market, is_pre_revenue, not valuations,
+                                        provided=provided, stage=profile.stage, base=base,
+                                        cap_applied=som_crore > 0 and base >= som_crore * 0.25 - 1e-9 and bool(valuations))
 
         # ─── Scores ──────────────────────────────────────────────────────────
         financial_health = self._financial_health_score(financials, business)
@@ -194,6 +213,18 @@ class ValuationEngine:
                 "Revenue multiples are illustrative configurable model assumptions. "
                 "No external market comparable or certified transaction data is used."
             ),
+            "scenario_definitions": {
+                "low": "75% of base — conservative case",
+                "base": "Simple average of applicable methods, capped at 25% of SOM",
+                "high": "135% of base — optimistic case",
+            },
+            "data_completeness_percent": limitations["completeness"],
+            "missing_inputs": limitations["missing"],
+            "input_status": limitations["input_status"],
+            "limitations": limitations["notes"],
+            "verification_status": "Illustrative model estimate — not a verified market valuation",
+            "formula_version": FORMULA_VERSION,
+            "runway_formula": "Cash available ÷ monthly burn as entered (not recomputed from expenses).",
         }
 
         return {
@@ -212,6 +243,142 @@ class ValuationEngine:
             "is_pre_revenue":             is_pre_revenue,
             "disclaimer":                 disclaimer,
             "assumptions":                assumptions,
+        }
+
+    # ─── Confidence Limitations ───────────────────────────────────────────────
+
+    # Every metric the methods or scores read, with the wizard's own label.
+    # zero_ok: whether 0 is a real value for it (e.g. no burn, no customers yet).
+    # applies: when the input matters for this startup; otherwise it is listed as
+    # "not applicable" and left out of completeness. ARPU is collected but not
+    # used by any method or score, so it is not counted.
+    INPUT_CHECKS = (
+        {"keys": ("annual_revenue", "mrr"), "label": "Annual Revenue or Monthly Recurring Revenue (MRR)", "zero_ok": True},
+        {"keys": ("revenue_growth_yoy",), "label": "YoY Revenue Growth", "zero_ok": True, "applies": "revenue"},
+        {"keys": ("gross_margin",), "label": "Gross Margin", "zero_ok": True, "applies": "revenue"},
+        {"keys": ("monthly_opex",), "label": "Monthly Operating Expenses", "zero_ok": True},
+        {"keys": ("monthly_burn",), "label": "Monthly Burn Rate", "zero_ok": True},
+        {"keys": ("cash_available",), "label": "Available Cash", "zero_ok": True},
+        {"keys": ("total_funding_raised",), "label": "Total Funding Raised", "zero_ok": True},
+        {"keys": ("total_customers",), "label": "Total Customers", "zero_ok": True},
+        {"keys": ("monthly_active_users",), "label": "Monthly Active Users (MAU)", "zero_ok": True},
+        {"keys": ("cac",), "label": "Customer Acquisition Cost (CAC)", "zero_ok": True, "applies": "customers"},
+        {"keys": ("ltv",), "label": "Customer Lifetime Value (LTV)", "zero_ok": False, "applies": "customers"},
+        {"keys": ("churn_rate",), "label": "Monthly Churn Rate", "zero_ok": True, "applies": "customers"},
+        {"keys": ("tam",), "label": "Total Addressable Market (TAM)", "zero_ok": False},
+        {"keys": ("sam",), "label": "Serviceable Addressable Market (SAM)", "zero_ok": False},
+        {"keys": ("som",), "label": "Serviceable Obtainable Market (SOM)", "zero_ok": False},
+        {"keys": ("market_growth",), "label": "Market Growth Rate", "zero_ok": True},
+        {"keys": ("num_competitors",), "label": "Number of Known Competitors", "zero_ok": True},
+        {"keys": ("competitive_advantage",), "label": "Competitive Advantage", "zero_ok": False, "applies": "pre_revenue"},
+    )
+    NOT_APPLICABLE_REASON = {
+        "revenue": "no revenue yet",
+        "customers": "no customers yet",
+        "pre_revenue": "only used for pre-revenue startups",
+    }
+    SCORE_INPUTS = {
+        "Financial Health score": ("gross_margin", "monthly_opex", "monthly_burn", "cash_available", "total_funding_raised"),
+        "Growth score": ("revenue_growth_yoy", "monthly_active_users", "churn_rate", "cac", "ltv"),
+        "Investor Readiness score": ("tam", "sam", "som", "total_customers", "monthly_active_users"),
+    }
+
+    @classmethod
+    def _input_status(cls, fin: Any, biz: Any, mkt: Any, provided: set, is_pre_revenue: bool) -> Dict[str, Any]:
+        values = {**fin.model_dump(), **biz.model_dump(), **mkt.model_dump()}
+        has_customers = (biz.total_customers or 0) > 0
+        applies = {"revenue": not is_pre_revenue, "customers": has_customers, "pre_revenue": is_pre_revenue}
+        missing, zero_values, not_applicable, entered = [], [], [], []
+        for check in cls.INPUT_CHECKS:
+            label, keys = check["label"], check["keys"]
+            condition = check.get("applies")
+            if condition and not applies[condition]:
+                not_applicable.append({"label": label, "reason": cls.NOT_APPLICABLE_REASON[condition]})
+                continue
+            given = [k for k in keys if k in provided]
+            if not given:
+                missing.append({"label": label, "fields": list(keys), "reason": "not entered"})
+                continue
+            if keys == ("competitive_advantage",):
+                text = str(values["competitive_advantage"] or "").strip()
+                (entered if text else missing).append(label if text else {"label": label, "fields": list(keys), "reason": "not entered"})
+                continue
+            is_zero = all(not values[k] for k in given)
+            if is_zero and not check["zero_ok"]:
+                missing.append({"label": label, "fields": list(keys), "reason": "0 is not a meaningful value"})
+            elif is_zero:
+                zero_values.append(label)
+                entered.append(label)
+            else:
+                entered.append(label)
+        applicable = len(missing) + len(entered)
+        return {
+            "applicable": applicable, "provided": len(entered),
+            "missing": missing, "zero_values": zero_values, "not_applicable": not_applicable,
+            "completeness_percent": round(100 * len(entered) / applicable) if applicable else 100,
+            "excluded_from_count": ["Avg. Revenue Per Customer (not used by any method or score)"],
+        }
+
+    @classmethod
+    def _limitations(cls, fin: Any, biz: Any, mkt: Any, is_pre_revenue: bool, used_fallback: bool,
+                     provided: Optional[set] = None, stage: str = "", base: float = 0.0,
+                     cap_applied: bool = False) -> Dict[str, Any]:
+        """Confidence report: exact missing inputs, valid zeros, completeness, and
+        limitations tied to the method or score they affect."""
+        if provided is None:   # callers without entry tracking: every field was sent
+            provided = {k for k in {**fin.model_dump(), **biz.model_dump(), **mkt.model_dump()}}
+        status = cls._input_status(fin, biz, mkt, provided, is_pre_revenue)
+        missing_fields = {f for m in status["missing"] for f in m["fields"]}
+        labels = {k: c["label"] for c in cls.INPUT_CHECKS for k in c["keys"]}
+
+        notes = [
+            "General: inputs are founder-reported and have not been independently verified.",
+            "General: the model does not consider deal terms, liquidation preferences, team, IP or macro conditions.",
+        ]
+        if not is_pre_revenue:
+            multiple = STAGE_REVENUE_MULTIPLES.get(stage, 3.0)
+            notes.append(f"Revenue Multiple: the {multiple}× multiple for this stage is an illustrative assumption, "
+                         "not live comparable-company data.")
+            if fin.annual_revenue <= 0 and fin.mrr > 0:
+                notes.append("Revenue Multiple: annual revenue was taken as MRR × 12 because Annual Revenue was not entered.")
+            if "revenue_growth_yoy" in missing_fields:
+                notes.append("Growth-Adjusted Valuation: YoY Revenue Growth was not entered, so no growth premium was "
+                             "applied and this method equals the Revenue Multiple.")
+            elif fin.revenue_growth_yoy <= 30:
+                notes.append(f"Growth-Adjusted Valuation: growth of {fin.revenue_growth_yoy:g}% is at or below the 30% "
+                             "threshold, so no growth premium was applied.")
+        else:
+            notes.append("Pre-Revenue Estimate: relies on qualitative signals (stage, market size, early customers, "
+                         "competitive advantage) and carries very high uncertainty.")
+            if "tam" in missing_fields:
+                notes.append("Pre-Revenue Estimate: no usable TAM was provided, so the market-size factor could not be scored.")
+            if len(str(mkt.competitive_advantage or "").strip()) <= 50:
+                notes.append("Pre-Revenue Estimate: the competitive advantage description is 50 characters or fewer, "
+                             "so that factor was not scored.")
+        if used_fallback:
+            notes.append("No valuation method was applicable; a minimal fallback base value was used.")
+        if mkt.som <= 0:
+            notes.append("Market Penetration Ceiling: no usable SOM was provided, so the market-size cap could not be applied.")
+        elif cap_applied:
+            notes.append("Market Penetration Ceiling: the base value was capped at 25% of SOM.")
+        for score, keys in cls.SCORE_INPUTS.items():
+            gaps = [labels[k] for k in keys if k in missing_fields]
+            if gaps:
+                notes.append(f"{score}: {', '.join(gaps)} {'is' if len(gaps) == 1 else 'are'} missing "
+                             f"and {'counts' if len(gaps) == 1 else 'count'} as 0 in this score.")
+        monthly_revenue = fin.mrr if fin.mrr > 0 else fin.annual_revenue / 12
+        implied_burn = max(fin.monthly_opex - monthly_revenue, 0.0)
+        if fin.monthly_opex > 0 and fin.monthly_burn > 0 and abs(fin.monthly_burn - implied_burn) > 0.25 * max(fin.monthly_burn, implied_burn):
+            notes.append(
+                f"Cash runway: the monthly burn entered (₹{fin.monthly_burn:,.0f}) differs from operating expenses minus "
+                f"monthly revenue (₹{implied_burn:,.0f}). Cash runway uses the burn you entered; check whether "
+                "operating expenses include cost of revenue and one-off items."
+            )
+        return {
+            "completeness": status["completeness_percent"],
+            "missing": [m["label"] for m in status["missing"]],
+            "input_status": status,
+            "notes": notes,
         }
 
     # ─── Method Implementations ───────────────────────────────────────────────
@@ -308,6 +475,7 @@ class ValuationEngine:
             return MethodResult(
                 method_name="Market Penetration Ceiling",
                 applicable=False,
+                role="cap",
                 note="SAM/SOM not provided; ceiling check skipped.",
             )
         ceiling = som_crore * 0.25
@@ -318,6 +486,7 @@ class ValuationEngine:
             value_crore=round(ceiling, 2),
             weight=0.0,
             applicable=True,
+            role="cap",
             note=(
                 f"Sanity ceiling: 25% of SOM (₹{som_crore} Cr) = ₹{ceiling:.2f} Cr. "
                 + ("Valuation capped at ceiling." if exceeded else "Within reasonable market share bounds.")
@@ -384,7 +553,11 @@ class ValuationEngine:
         elif biz.monthly_active_users >= 100:    score += 4
 
         # Churn (low churn = high score, max 20 pts)
-        if biz.churn_rate == 0:    score += 20   # no churn data or 0%
+        # 0 is how the form sends a blank churn field, so it is treated as "not
+        # provided" (0 pts) — consistent with the completeness check, which lists
+        # it as a missing input. Before formula version 2026-12-stage1, 0 earned
+        # the full 20 pts. A churn of 0 < x ≤ 2% still earns the maximum.
+        if biz.churn_rate <= 0:    score += 0
         elif biz.churn_rate <= 2:  score += 20
         elif biz.churn_rate <= 5:  score += 13
         elif biz.churn_rate <= 10: score += 6

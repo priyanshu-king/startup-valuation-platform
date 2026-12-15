@@ -19,15 +19,16 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from core.money import format_money
 from models.security import ValuationReport
 from models.valuation import StartupProfile, ValuationResult
 from schemas.reports import ReportDetail, ReportSummary
 
 logger = logging.getLogger(__name__)
-GREEN = colors.HexColor("#315b42")
-INK = colors.HexColor("#27312a")
-MUTED = colors.HexColor("#647066")
-LIGHT = colors.HexColor("#edf2ec")
+BRAND = colors.HexColor("#5b3fd6")  # violet, matches the web app
+INK = colors.HexColor("#1f1b2e")
+MUTED = colors.HexColor("#625e78")
+LIGHT = colors.HexColor("#f1eefc")
 INR_SYMBOL = "INR"
 
 
@@ -56,6 +57,7 @@ def make_report_summary(report: ValuationReport, profile: StartupProfile, result
         report_id=report.id,
         valuation_id=result.id,
         company_name=profile.name,
+        company_id=result.company_id,
         generated_at=report.created_at,
         valuation_low=result.valuation_low,
         valuation_base=result.valuation_base,
@@ -109,7 +111,8 @@ def make_report_detail(report: ValuationReport, profile: StartupProfile, result:
 
 
 def _money(value: object) -> str:
-    return f"{INR_SYMBOL} {float(value):,.0f}" if value is not None else "Not provided"
+    # Indian grouping (INR 29,09,115) via the shared formatter; the PDF font has no ₹ glyph.
+    return format_money(value, "INR", symbol=False) if value is not None else "Not provided"
 
 
 def _paragraph(text: object, style: ParagraphStyle) -> Paragraph:
@@ -123,11 +126,11 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
         name="BrandTitle", parent=styles["Title"], fontName="Helvetica-Bold",
-        fontSize=22, leading=27, textColor=GREEN, alignment=TA_CENTER, spaceAfter=8,
+        fontSize=22, leading=27, textColor=BRAND, alignment=TA_CENTER, spaceAfter=8,
     ))
     styles.add(ParagraphStyle(
         name="SectionHeading", parent=styles["Heading2"], fontName="Helvetica-Bold",
-        fontSize=12, leading=16, textColor=GREEN, spaceBefore=12, spaceAfter=6,
+        fontSize=12, leading=16, textColor=BRAND, spaceBefore=12, spaceAfter=6,
     ))
     styles.add(ParagraphStyle(
         name="SmallMuted", parent=styles["BodyText"], fontSize=8, leading=11, textColor=MUTED,
@@ -155,17 +158,32 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
         [f"{report.valuation_low:,.2f} Cr", f"{report.valuation_base:,.2f} Cr", f"{report.valuation_high:,.2f} Cr"],
     ]
     story.append(Table(valuation_rows, colWidths=[55 * mm] * 3, style=TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), GREEN),
+        ("BACKGROUND", (0, 0), (-1, 0), BRAND),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("BACKGROUND", (0, 1), (-1, 1), LIGHT),
-        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d4ddd3")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#dcd8ea")),
         ("TOPPADDING", (0, 0), (-1, -1), 9),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
     ])))
+
+    from reportlab.graphics.charts.barcharts import VerticalBarChart
+    from reportlab.graphics.shapes import Drawing
+    chart_drawing = Drawing(165 * mm, 48 * mm)
+    bars = VerticalBarChart()
+    bars.x, bars.y, bars.width, bars.height = 40, 18, 165 * mm - 60, 48 * mm - 30
+    bars.data = [[report.valuation_low, report.valuation_base, report.valuation_high]]
+    bars.categoryAxis.categoryNames = ["Low (75%)", "Base", "High (135%)"]
+    bars.valueAxis.valueMin = 0
+    bars.valueAxis.labelTextFormat = "%.1f Cr"
+    bars.valueAxis.labels.fontSize = bars.categoryAxis.labels.fontSize = 7
+    bars.bars[0].fillColor = BRAND
+    chart_drawing.add(bars)
+    story.append(Spacer(1, 3 * mm))
+    story.append(chart_drawing)
 
     def section(title: str, rows: list[list[object]]) -> None:
         story.append(Paragraph(title, styles["SectionHeading"]))
@@ -175,7 +193,7 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
             ("TEXTCOLOR", (0, 0), (-1, 0), INK),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#d4ddd3")),
+            ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#dcd8ea")),
             ("LEFTPADDING", (0, 0), (-1, -1), 7),
             ("RIGHTPADDING", (0, 0), (-1, -1), 7),
             ("TOPPADDING", (0, 0), (-1, -1), 6),
@@ -207,15 +225,26 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
     story.append(Paragraph("Calculation methods", styles["SectionHeading"]))
     methods = [["Method", "Estimate", "Applicability / saved assumption"]]
     for method in report.method_breakdown:
+        # Reports saved before the "role" field existed are recognised by name.
+        is_cap = method.get("role") == "cap" or method.get("method_name") == "Market Penetration Ceiling"
+        value = method.get("value_crore")
+        if value is None or not method.get("applicable", True):
+            estimate = "Not applicable"
+        elif is_cap:
+            estimate = f"Upper limit {float(value):,.2f} Cr (not averaged)"
+        else:
+            weight = method.get("weight")
+            share = f" · {float(weight) * 100:.0f}% of base" if weight else ""
+            estimate = f"{float(value):,.2f} Cr{share}"
         methods.append([
             _paragraph(method.get("method_name", ""), styles["BodyText"]),
-            "Not applicable" if method.get("value_crore") is None else f"{float(method['value_crore']):,.2f} Cr",
+            _paragraph(estimate, styles["BodyText"]),
             _paragraph(method.get("note", ""), styles["SmallMuted"]),
         ])
     story.append(Table(methods, colWidths=[42 * mm, 32 * mm, 91 * mm], repeatRows=1, style=TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), GREEN), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("BACKGROUND", (0, 0), (-1, 0), BRAND), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#d4ddd3")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#dcd8ea")),
         ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
         ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ])))
@@ -229,6 +258,31 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
         if items:
             story.append(Paragraph(title, styles["SectionHeading"]))
             story.extend(Paragraph(f"- {escape(str(item))}", styles["BodyText"]) for item in items)
+    limitations = report.assumptions.get("limitations") if isinstance(report.assumptions, dict) else None
+    if isinstance(limitations, list) and limitations:
+        story.append(Paragraph("Confidence and limitations", styles["SectionHeading"]))
+        completeness = report.assumptions.get("data_completeness_percent")
+        if completeness is not None:
+            missing = report.assumptions.get("missing_inputs") or []
+            input_status = report.assumptions.get("input_status")
+            if isinstance(input_status, dict):
+                # Reports saved after the confidence rework: exact fields, zeros and n/a listed separately.
+                story.append(_paragraph(
+                    f"Input completeness: {input_status.get('provided')} of {input_status.get('applicable')} applicable inputs ({completeness}%)",
+                    styles["BodyText"]))
+                if input_status.get("missing"):
+                    story.append(_paragraph("Not entered: " + ", ".join(
+                        f"{m['label']}" + (" (0 is not a meaningful value)" if m.get("reason") != "not entered" else "")
+                        for m in input_status["missing"]), styles["BodyText"]))
+                if input_status.get("zero_values"):
+                    story.append(_paragraph("Entered as 0: " + ", ".join(input_status["zero_values"]), styles["BodyText"]))
+                if input_status.get("not_applicable"):
+                    story.append(_paragraph("Not applicable: " + ", ".join(
+                        f"{n['label']} ({n['reason']})" for n in input_status["not_applicable"]), styles["BodyText"]))
+            else:
+                # Older reports keep their original wording.
+                story.append(_paragraph(f"Input completeness: {completeness}%" + (f" (left at zero: {', '.join(map(str, missing))})" if missing else ""), styles["BodyText"]))
+        story.extend(_paragraph(f"- {item}", styles["BodyText"]) for item in limitations)
     story.append(Paragraph("Saved assumptions", styles["SectionHeading"]))
     story.append(_paragraph(json.dumps(report.assumptions, ensure_ascii=True, indent=2), styles["Code"]))
     story.append(Spacer(1, 4 * mm))
@@ -245,7 +299,7 @@ def generate_valuation_pdf(report: ReportDetail) -> bytes:
 
     def page_footer(canvas, document) -> None:
         canvas.saveState()
-        canvas.setStrokeColor(colors.HexColor("#d4ddd3"))
+        canvas.setStrokeColor(colors.HexColor("#dcd8ea"))
         canvas.line(18 * mm, 13 * mm, A4[0] - 18 * mm, 13 * mm)
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(MUTED)

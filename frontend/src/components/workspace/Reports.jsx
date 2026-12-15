@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Download, Eye, Trash2 } from 'lucide-react'
-import { reportsApi } from '@/services/api'
+import { Link } from 'react-router-dom'
+import { progressApi, reportsApi, roadmapsApi, saveBlob, scenariosApi } from '@/services/api'
 import { formatDate, formatDateTime, loadSettings } from '@/services/userSettings'
 import {
   formatInr,
@@ -14,6 +15,88 @@ import {
 
 function valuationRange(low, high) {
   return `${Number(low).toFixed(2)}–${Number(high).toFixed(2)} Cr`
+}
+
+const PLANNING_GROUPS = [
+  { kind: 'financial_plan', title: 'Financial forecast reports', tool: '/app/financial-planner' },
+  { kind: 'runway', title: 'Runway reports', tool: '/app/runway' },
+  { kind: 'fundraising', title: 'Fundraising reports', tool: '/app/fundraising' },
+  { kind: 'cap_table', title: 'Cap table reports', tool: '/app/cap-table' },
+]
+
+/** Every other saved item, each downloadable as a PDF rendered from saved data. */
+function PlanningReports({ dateFormat }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  useEffect(() => {
+    Promise.all([scenariosApi.list(), roadmapsApi.list(), progressApi.listProjects()])
+      .then(([scenarios, roadmaps, projects]) => setData({ scenarios: scenarios.data, roadmaps: roadmaps.data, projects: projects.data }))
+      .catch((requestError) => setError(requestError.message || 'Saved items could not be loaded.'))
+  }, [])
+
+  async function download(key, request, filename) {
+    setBusy(key)
+    setError('')
+    try {
+      const { data: blob } = await request()
+      saveBlob(blob, filename)
+    } catch (requestError) {
+      setError(requestError.message || 'The PDF could not be downloaded.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const groups = data ? [
+    ...PLANNING_GROUPS.map((group) => ({
+      ...group,
+      items: data.scenarios.filter((s) => s.kind === group.kind).map((s) => ({
+        key: `s-${s.id}`, name: s.name, updated: s.updated_at,
+        // Every saved plan belongs to a startup; ones saved earlier may not be linked yet.
+        startup: s.company_name ?? 'Not linked to a startup',
+        open: s.company_id ? `${group.tool}?company=${s.company_id}` : group.tool,
+        pdf: () => download(`s-${s.id}`, () => scenariosApi.downloadPdf(s.id), `${group.kind}-report-${s.id}.pdf`),
+      })),
+    })),
+    { title: 'Roadmap reports', tool: '/roadmap/new', items: data.roadmaps.map((r) => ({
+      key: `r-${r.id}`, name: r.title, updated: r.updated_at, open: `/app/roadmaps/${r.id}`,
+      pdf: () => download(`r-${r.id}`, () => roadmapsApi.downloadPdf(r.id), `roadmap-${r.id}.pdf`),
+    })) },
+    { title: 'Progress reports', tool: '/app/progress', items: data.projects.map((p) => ({
+      key: `p-${p.id}`, name: `${p.name} — ${p.stats.percent_complete}% done`, updated: p.updated_at, open: `/app/progress/${p.id}`,
+      pdf: () => download(`p-${p.id}`, () => progressApi.downloadPdf(p.id), `progress-report-${p.id}.pdf`),
+    })) },
+  ] : []
+
+  return (
+    <ToolCard title="Planning, roadmap and progress reports" description="Each PDF is rendered on demand from what is saved in your account, including assumptions, results, charts, observations and limitations.">
+      <ToolError>{error}</ToolError>
+      {!data && !error && <p role="status">Loading saved items…</p>}
+      {groups.map((group) => (
+        <div key={group.title} className="report-group">
+          <h3 className="workspace-subheading">{group.title}</h3>
+          {group.items.length === 0 ? (
+            <p className="scenario-empty">Nothing saved yet. <Link to={group.tool}>Create one</Link>.</p>
+          ) : (
+            <ul className="scenario-list">
+              {group.items.map((item) => (
+                <li key={item.key}>
+                  <div><strong>{item.name}</strong><span>{item.startup ? `${item.startup} · ` : ''}Updated {formatDate(item.updated, dateFormat)}</span></div>
+                  <div className="workspace-report-actions">
+                    <Link to={item.open}><Eye size={15} /> Open</Link>
+                    <button type="button" onClick={item.pdf} disabled={Boolean(busy)} aria-label={`Download ${item.name} PDF`}>
+                      <Download size={15} /> {busy === item.key ? 'Preparing…' : 'PDF'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </ToolCard>
+  )
 }
 
 export default function Reports() {
@@ -57,14 +140,7 @@ export default function Reports() {
     setError('')
     try {
       const { data } = await reportsApi.downloadPdf(reportId)
-      const objectUrl = URL.createObjectURL(data)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = `startup-valuation-report-${reportId}.pdf`
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+      saveBlob(data, `startup-valuation-report-${reportId}.pdf`)
     } catch (requestError) {
       setError(requestError.message || 'The PDF could not be downloaded.')
     } finally {
@@ -89,9 +165,9 @@ export default function Reports() {
   return (
     <ToolPage
       title="Reports"
-      description="Your saved valuation reports, generated from the exact inputs and result persisted when you calculated each valuation."
+      description="Download PDF reports for valuations, forecasts, runway, fundraising, cap tables, roadmaps and progress — always generated from your saved data."
     >
-      <ToolCard title="Report history" description="Reports are private to your signed-in account. PDFs are rendered from saved report data when downloaded.">
+      <ToolCard title="Valuation reports" description="Reports are private to your signed-in account. PDFs are rendered from saved report data when downloaded.">
         <ToolError>{error}</ToolError>
         {loading ? (
           <p role="status">Loading your saved reports…</p>
@@ -131,6 +207,8 @@ export default function Reports() {
           </div>
         )}
       </ToolCard>
+
+      <PlanningReports dateFormat={dateFormat} />
 
       {selected && (
         <>

@@ -3,7 +3,9 @@
  */
 import { NumberField, TextareaField } from '@/components/ui/FormField'
 
-export default function StepMarket({ data, errors, onChange }) {
+export default function StepMarket({ data, errors, onChange, onEdit }) {
+  // Any typing marks the field as entered, even re-typing the value already shown (React skips onChange then).
+  const edit = (field) => () => onEdit?.(field)
   const setNum = (field) => (e) =>
     onChange({ ...data, [field]: e.target.value === '' ? '' : Number(e.target.value) })
   const setInt = (field) => (e) =>
@@ -18,7 +20,7 @@ export default function StepMarket({ data, errors, onChange }) {
         prefix="₹Cr"
         placeholder="e.g. 50000"
         value={data.tam}
-        onChange={setNum('tam')}
+        onChange={setNum('tam')} onInput={edit('tam')}
         error={errors.tam}
       />
 
@@ -28,7 +30,7 @@ export default function StepMarket({ data, errors, onChange }) {
         prefix="₹Cr"
         placeholder="e.g. 5000"
         value={data.sam}
-        onChange={setNum('sam')}
+        onChange={setNum('sam')} onInput={edit('sam')}
         error={errors.sam}
       />
 
@@ -38,7 +40,7 @@ export default function StepMarket({ data, errors, onChange }) {
         prefix="₹Cr"
         placeholder="e.g. 500"
         value={data.som}
-        onChange={setNum('som')}
+        onChange={setNum('som')} onInput={edit('som')}
         error={errors.som}
       />
 
@@ -50,7 +52,7 @@ export default function StepMarket({ data, errors, onChange }) {
         max="1000"
         placeholder="e.g. 35"
         value={data.market_growth}
-        onChange={setNum('market_growth')}
+        onChange={setNum('market_growth')} onInput={edit('market_growth')}
         error={errors.market_growth}
       />
 
@@ -59,7 +61,7 @@ export default function StepMarket({ data, errors, onChange }) {
           label="Number of Known Competitors"
           placeholder="e.g. 12"
           value={data.num_competitors}
-          onChange={setInt('num_competitors')}
+          onChange={setInt('num_competitors')} onInput={edit('num_competitors')}
           error={errors.num_competitors}
         />
       </div>

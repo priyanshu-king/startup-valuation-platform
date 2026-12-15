@@ -19,8 +19,9 @@ const CONTENT = {
     title: 'Privacy & data handling',
     intro: 'This page describes the current application capabilities; deployment-specific practices must be reviewed by the operator.',
     sections: [
-      ['Valuation data', 'New valuations are associated with the signed-in account. Private API reads, report history, report downloads, and report deletion verify that ownership. Pre-account records remain unassigned and are excluded from private history; they are not automatically attributed to a new user.'],
-      ['Authentication', 'Passwords are hashed with Argon2 using pwdlib. The browser receives a revocable HttpOnly session cookie; opaque session values are stored as hashes on the backend. Password recovery, email verification, and account deletion are not yet available.'],
+      ['Your saved data', 'Valuations, planning scenarios, roadmaps and progress are tied to your account. Every private API request verifies ownership on the server. Records created before accounts existed remain unassigned and are never shown to any user.'],
+      ['Authentication', 'Passwords are hashed with Argon2 using pwdlib. The browser receives a revocable HttpOnly session cookie; opaque session values are stored as hashes on the backend. You can review and sign out active sessions, change your password, export your data and permanently delete your account in Settings. We email you only to confirm your address and to reset your password; those links work once and expire (password-reset links after 30 minutes). Emails are delivered through our email provider, Resend, which receives your address and the message.'],
+      ['Retention', 'Data is kept until you delete it. Deleting your workspace or account removes records from the live database; hosting-provider backups follow the operator’s backup schedule.'],
       ['Deployment responsibility', 'HTTPS, database access, backups, restore testing, retention, and infrastructure monitoring depend on deployment configuration. Reports are generated on demand from saved valuation records rather than stored as public files.'],
       ['No unsupported guarantees', 'The application does not claim that submitted data is encrypted at rest or automatically deleted. SQL parameter echo is disabled. Operators should publish policies matching their infrastructure before collecting real user data.'],
     ],

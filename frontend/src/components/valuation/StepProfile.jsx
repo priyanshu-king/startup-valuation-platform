@@ -2,6 +2,7 @@
  * Step 1 — Startup Profile
  */
 import { SelectField, TextField } from '@/components/ui/FormField'
+import { companyOptions, findCompanyByName } from '@/services/companies'
 
 const STAGE_OPTIONS = [
   { value: 'idea',          label: 'Idea' },
@@ -22,11 +23,28 @@ const BUSINESS_MODEL_OPTIONS = [
   { value: 'other',       label: 'Other' },
 ]
 
-export default function StepProfile({ data, errors, onChange }) {
+export default function StepProfile({ data, errors, onChange, companies = [], companyId = 'new', onSelectCompany }) {
   const set = (field) => (e) => onChange({ ...data, [field]: e.target.value })
+  const existing = companyId !== 'new'
+  const sameName = !existing ? findCompanyByName(companies, data.name) : null
+  const nameHint = existing
+    ? 'To rename this startup, use My Startups.'
+    : sameName ? `You already have “${sameName.name}”. This valuation will be saved under it.` : undefined
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      {onSelectCompany && companies.length > 0 && (
+        <div className="sm:col-span-2">
+          <SelectField
+            label="Startup"
+            hint="Choose one of your startups to save this valuation under it, or start a new one."
+            value={companyId}
+            onChange={(e) => onSelectCompany(e.target.value)}
+            options={companyOptions(companies)}
+          />
+        </div>
+      )}
+
       <div className="sm:col-span-2">
         <TextField
           label="Startup Name"
@@ -35,6 +53,9 @@ export default function StepProfile({ data, errors, onChange }) {
           value={data.name}
           onChange={set('name')}
           error={errors.name}
+          hint={nameHint}
+          readOnly={existing}
+          aria-readonly={existing || undefined}
         />
       </div>
 

@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from core.timeutils import UTCDateTime
 from pydantic import BaseModel
 
 
@@ -10,7 +11,8 @@ class ReportSummary(BaseModel):
     report_id: int
     valuation_id: int
     company_name: str
-    generated_at: datetime
+    company_id: int | None = None
+    generated_at: UTCDateTime
     valuation_low: float
     valuation_base: float
     valuation_high: float

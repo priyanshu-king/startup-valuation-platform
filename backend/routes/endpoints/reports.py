@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from routes.dependencies import CurrentUser, require_csrf
+from routes.dependencies import CurrentUser, require_csrf, require_trusted_origin
 from database.session import get_db
 from models.security import User, ValuationReport
 from models.valuation import StartupProfile, ValuationResult
@@ -95,6 +95,7 @@ async def delete_report(
     report_id: int,
     user: CurrentUser,
     _: Annotated[None, Depends(require_csrf)],
+    __: Annotated[None, Depends(require_trusted_origin)],
     db: DbSession,
 ) -> Response:
     report, profile, result = await _owned_report(report_id, user, db)

@@ -42,12 +42,13 @@ test('includes marketing costs and summarizes a variable forecast period', () =>
 
   assert.equal(projection.length, 3)
   assert.equal(projection[0].expenses, 65)
-  assert.deepEqual(calculateFinancialSummary(projection), {
-    totalRevenue: 600,
-    totalExpenses: 195,
-    totalNetCashFlow: 405,
-    endingCash: 505,
-  })
+  const summary = calculateFinancialSummary(projection)
+  assert.equal(summary.totalRevenue, 600)
+  assert.equal(summary.totalExpenses, 195)
+  assert.equal(summary.totalNetCashFlow, 405)
+  assert.equal(summary.endingCash, 505)
+  assert.equal(summary.breakEvenMonth, 1)
+  assert.equal(summary.cashOutMonth, null)
 })
 
 test('rejects empty, invalid, out-of-range, and overflowing forecast inputs', () => {
@@ -62,9 +63,9 @@ test('rejects empty, invalid, out-of-range, and overflowing forecast inputs', ()
   }
   assert.throws(() => calculateFinancialProjection({ ...input, monthlyRevenue: '' }), /required/)
   assert.throws(() => calculateFinancialProjection({ ...input, marketingCosts: -1 }), /non-negative/)
-  assert.throws(() => calculateFinancialProjection(input, 0), /1 and 36/)
-  assert.throws(() => calculateFinancialProjection(input, 1.5), /1 and 36/)
-  assert.throws(() => calculateFinancialProjection(input, 37), /1 and 36/)
+  assert.throws(() => calculateFinancialProjection(input, 0), /between 1 and 60/)
+  assert.throws(() => calculateFinancialProjection(input, 1.5), /between 1 and 60/)
+  assert.throws(() => calculateFinancialProjection(input, 61), /between 1 and 60/)
   assert.throws(() => calculateFinancialProjection({ ...input, revenueGrowthPercent: '' }), /required/)
   assert.throws(() => calculateFinancialProjection({
     ...input,
@@ -217,4 +218,16 @@ test('readiness progress reflects completed checklist items', () => {
     { status: 'in_progress' },
     { status: 'done' },
   ]), 67)
+})
+
+test('annual summary rolls months into years and flags a partial year', async () => {
+  const { annualSummary } = await import('../src/services/financialCalculations.js')
+  const projection = Array.from({ length: 18 }, (_, i) => ({ month: i + 1, revenue: 10, costOfRevenue: 4, grossProfit: 6, operatingCosts: 5, hiringCosts: 1, netCashFlow: 1, closingCash: 100 + i + 1 }))
+  const years = annualSummary(projection)
+  assert.equal(years.length, 2)
+  assert.deepEqual([years[0].fromMonth, years[0].toMonth, years[0].partial], [1, 12, false])
+  assert.equal(years[0].revenue, 120)
+  assert.equal(years[0].closingCash, 112)
+  assert.deepEqual([years[1].fromMonth, years[1].toMonth, years[1].partial, years[1].netCashFlow], [13, 18, true, 6])
+  assert.deepEqual(annualSummary([]), [])
 })

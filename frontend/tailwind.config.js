@@ -14,29 +14,30 @@ export default {
       },
       // ── Brand Color Palette ────────────────────────────────
       colors: {
+        // Violet / electric-blue brand.
         brand: {
-          50:  '#f0f4ff',
-          100: '#e0e9ff',
-          200: '#bfd0fe',
-          300: '#93adfc',
-          400: '#6081f8',
-          500: '#3d5af1',   // Primary brand blue
-          600: '#2d3de0',
-          700: '#242fbb',
-          800: '#232a97',
-          900: '#222877',
-          950: '#161948',
+          50:  '#f5f3ff',
+          100: '#ede9fe',
+          200: '#ddd6fe',
+          300: '#c4b5fd',
+          400: '#a78bfa',
+          500: '#8b5cf6',   // Primary violet
+          600: '#7c3aed',
+          700: '#6d28d9',
+          800: '#5b21b6',
+          900: '#4c1d95',
+          950: '#2e1065',
         },
         accent: {
-          400: '#a78bfa',   // Violet accent
-          500: '#8b5cf6',
-          600: '#7c3aed',
+          400: '#60a5fa',   // Electric blue
+          500: '#3b82f6',
+          600: '#d946ef',   // Magenta
         },
         surface: {
-          900: '#0f1117',   // Deep background
-          800: '#161b27',   // Card background
-          700: '#1e2535',   // Elevated card
-          600: '#252d3d',   // Hover state
+          900: '#0b0b10',   // Page background
+          800: '#14141c',   // Card background
+          700: '#1b1b26',   // Elevated card
+          600: '#23232f',   // Hover state
         },
       },
 
@@ -51,17 +52,17 @@ export default {
       boxShadow: {
         'card':      '0 4px 24px 0 rgba(0, 0, 0, 0.35)',
         'card-lg':   '0 8px 48px 0 rgba(0, 0, 0, 0.45)',
-        'glow':      '0 0 24px rgba(61, 90, 241, 0.35)',
-        'glow-sm':   '0 0 12px rgba(61, 90, 241, 0.25)',
-        'glow-accent': '0 0 24px rgba(139, 92, 246, 0.35)',
+        'glow':      '0 0 24px rgba(124, 58, 237, 0.35)',
+        'glow-sm':   '0 0 12px rgba(124, 58, 237, 0.25)',
+        'glow-accent': '0 0 24px rgba(217, 70, 239, 0.25)',
       },
 
       // ── Gradients ─────────────────────────────────────────
       backgroundImage: {
-        'gradient-brand':   'linear-gradient(135deg, #3d5af1 0%, #8b5cf6 100%)',
+        'gradient-brand':   'linear-gradient(120deg, #7c3aed 0%, #3b82f6 100%)',
         'gradient-dark':    'linear-gradient(180deg, #0f1117 0%, #161b27 100%)',
         'gradient-card':    'linear-gradient(135deg, rgba(30, 37, 53, 0.8) 0%, rgba(22, 27, 39, 0.8) 100%)',
-        'gradient-glow':    'radial-gradient(ellipse at top, rgba(61, 90, 241, 0.15) 0%, transparent 60%)',
+        'gradient-glow':    'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.12) 0%, transparent 60%)',
       },
 
       // ── Animation ─────────────────────────────────────────
@@ -91,7 +92,7 @@ export default {
           '100%': { opacity: '1', transform: 'scale(1)' },
         },
         glowPulse: {
-          '0%, 100%': { boxShadow: '0 0 12px rgba(61, 90, 241, 0.25)' },
+          '0%, 100%': { boxShadow: '0 0 12px rgba(124, 58, 237, 0.25)' },
           '50%':      { boxShadow: '0 0 28px rgba(61, 90, 241, 0.50)' },
         },
       },

@@ -8,8 +8,8 @@
  * api.js service. Uses only dropdowns for constrained fields (stage, business_model)
  * so the backend validator never sees an invalid enum value.
  */
-import { useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useCallback, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Calculator, Loader2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
@@ -21,7 +21,9 @@ import StepBusiness  from '@/components/valuation/StepBusiness'
 import StepMarket    from '@/components/valuation/StepMarket'
 import StepReview    from '@/components/valuation/StepReview'
 import ValuationResults from '@/components/valuation/ValuationResults'
-import { valuationsApi } from '@/services/api'
+import { companiesApi, valuationsApi } from '@/services/api'
+import { companyToForm } from '@/services/companies'
+import { buildMetrics, changedKeys } from '@/services/valuationInputs'
 
 // ── Step meta ────────────────────────────────────────────────────────────────
 
@@ -126,14 +128,63 @@ export default function ValuationPage({ embedded = false }) {
   const [loading,    setLoading]    = useState(false)
   const [result,     setResult]     = useState(null)
   const [apiError,   setApiError]   = useState('')
+  const [companies,  setCompanies]  = useState([])
+  const [companyId,  setCompanyId]  = useState('new')   // 'new' or an owned company id (string)
+  const [touched,    setTouched]    = useState(() => new Set())   // metric fields the founder changed
+  const [searchParams] = useSearchParams()
+  const requestedCompany = searchParams.get('company')
 
-  const dataSets    = [profile, financials, business, market]
-  const setterFuncs = [setProfile, setFinancials, setBusiness, setMarket]
+  // The user's startups for the "Startup" selector. Not signed in or offline:
+  // the selector is simply not shown and the wizard works as before.
+  const loadCompanies = useCallback(async () => {
+    try {
+      const { data } = await companiesApi.list()
+      setCompanies(Array.isArray(data) ? data : [])
+      return Array.isArray(data) ? data : []
+    } catch {
+      setCompanies([])
+      return []
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    loadCompanies().then((list) => {
+      if (!active || !requestedCompany) return
+      const match = list.find((c) => String(c.id) === requestedCompany)
+      if (match) {
+        setCompanyId(String(match.id))
+        setProfile(companyToForm(match))
+      }
+    })
+    return () => { active = false }
+  }, [loadCompanies, requestedCompany])
+
+  const selectCompany = useCallback((value) => {
+    setErrors({})
+    if (value === 'new') {
+      setCompanyId('new')
+      setProfile(DEFAULT_PROFILE)
+      return
+    }
+    const match = companies.find((c) => String(c.id) === value)
+    if (!match) return
+    setCompanyId(String(match.id))
+    setProfile(companyToForm(match))
+  }, [companies])
+
+  // Remember which metric fields the founder actually changed (no visual change).
+  const markTouched = useCallback((field) => setTouched((t) => (t.has(field) ? t : new Set([...t, field]))), [])
+  const track = (current, setter) => (next) => {
+    const changed = changedKeys(current, next)
+    if (changed.length) setTouched((t) => new Set([...t, ...changed]))
+    setter(next)
+  }
 
   // Validate current step
   const validateStep = useCallback(() => {
     if (step >= 4) return {}   // review step has no local validation
-    const errs = VALIDATORS[step](dataSets[step])
+    const errs = VALIDATORS[step]([profile, financials, business, market][step])
     setErrors(errs)
     return errs
   }, [step, profile, financials, business, market])
@@ -163,30 +214,12 @@ export default function ValuationPage({ embedded = false }) {
         ...profile,
         founded_year: Number(profile.founded_year),
       },
-      financials: {
-        annual_revenue:       Number(financials.annual_revenue)       || 0,
-        mrr:                  Number(financials.mrr)                  || 0,
-        revenue_growth_yoy:   Number(financials.revenue_growth_yoy)   || 0,
-        gross_margin:         Number(financials.gross_margin)         || 0,
-        monthly_opex:         Number(financials.monthly_opex)         || 0,
-        monthly_burn:         Number(financials.monthly_burn)         || 0,
-        cash_available:       Number(financials.cash_available)       || 0,
-        total_funding_raised: Number(financials.total_funding_raised) || 0,
-      },
-      business: {
-        total_customers:      Number(business.total_customers)      || 0,
-        monthly_active_users: Number(business.monthly_active_users) || 0,
-        cac:                  Number(business.cac)                  || 0,
-        ltv:                  Number(business.ltv)                  || 0,
-        churn_rate:           Number(business.churn_rate)           || 0,
-        arpu:                 Number(business.arpu)                 || 0,
-      },
+      // Untouched pre-filled zeros and cleared fields are sent as null ("not entered").
+      financials: buildMetrics(financials, DEFAULT_FINANCIALS, touched),
+      business:   buildMetrics(business, DEFAULT_BUSINESS, touched),
+      ...(companyId !== 'new' ? { company_id: Number(companyId) } : {}),
       market: {
-        tam:                   Number(market.tam)                   || 0,
-        sam:                   Number(market.sam)                   || 0,
-        som:                   Number(market.som)                   || 0,
-        market_growth:         Number(market.market_growth)         || 0,
-        num_competitors:       Number(market.num_competitors)       || 0,
+        ...buildMetrics(market, DEFAULT_MARKET, touched),
         competitive_advantage: market.competitive_advantage || '',
       },
     }
@@ -194,6 +227,8 @@ export default function ValuationPage({ embedded = false }) {
     try {
       const { data } = await valuationsApi.calculate(payload)
       setResult(data)
+      if (data.company_id) setCompanyId(String(data.company_id))
+      loadCompanies()
       setStep(5)   // show results
       window.scrollTo({ top: 0, behavior: 'smooth' })
       toast.success('Valuation calculated successfully!')
@@ -205,10 +240,12 @@ export default function ValuationPage({ embedded = false }) {
     } finally {
       setLoading(false)
     }
-  }, [loading, profile, financials, business, market])
+  }, [loading, profile, financials, business, market, companyId, loadCompanies, touched])
 
   const handleReset = useCallback(() => {
     setStep(0)
+    setCompanyId('new')
+    setTouched(new Set())
     setProfile(DEFAULT_PROFILE)
     setFinancials(DEFAULT_FINANCIALS)
     setBusiness(DEFAULT_BUSINESS)
@@ -223,10 +260,11 @@ export default function ValuationPage({ embedded = false }) {
 
   const stepContent = () => {
     switch (step) {
-      case 0: return <StepProfile    data={profile}    errors={errors} onChange={setProfile} />
-      case 1: return <StepFinancials data={financials} errors={errors} onChange={setFinancials} />
-      case 2: return <StepBusiness   data={business}   errors={errors} onChange={setBusiness} />
-      case 3: return <StepMarket     data={market}     errors={errors} onChange={setMarket} />
+      case 0: return <StepProfile    data={profile}    errors={errors} onChange={setProfile}
+                       companies={companies} companyId={companyId} onSelectCompany={selectCompany} />
+      case 1: return <StepFinancials data={financials} errors={errors} onChange={track(financials, setFinancials)} onEdit={markTouched} />
+      case 2: return <StepBusiness   data={business}   errors={errors} onChange={track(business, setBusiness)} onEdit={markTouched} />
+      case 3: return <StepMarket     data={market}     errors={errors} onChange={track(market, setMarket)} onEdit={markTouched} />
       case 4: return <StepReview     profile={profile} financials={financials} business={business} market={market} />
       case 5: return <ValuationResults result={result} onReset={handleReset} />
       default: return null

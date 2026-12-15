@@ -46,6 +46,11 @@ class StartupProfile(TimestampMixin, Base):
     owner_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True,
     )
+    # The managed company this snapshot belongs to (NULL only for legacy rows
+    # without an owner). Added in Stage 2; existing rows are linked by backfill.
+    company_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True,
+    )
 
     # ── Step 1: Startup Profile ──────────────────────────────
     name:           Mapped[str]  = mapped_column(String(200), nullable=False)
@@ -96,6 +101,9 @@ class ValuationResult(TimestampMixin, Base):
     owner_id:            Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True,
     )
+    company_id:          Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True,
+    )
 
     # ── Valuation Range ──────────────────────────────────────
     valuation_low:      Mapped[float] = mapped_column(Float, nullable=False)
@@ -117,7 +125,7 @@ class ValuationResult(TimestampMixin, Base):
     strengths_json:        Mapped[str] = mapped_column(Text, default="[]")
     risks_json:            Mapped[str] = mapped_column(Text, default="[]")
     ai_analysis_json:      Mapped[str] = mapped_column(Text, default="{}")
-    assumptions_json:      Mapped[str] = mapped_column(Text, default="{}")
+    assumptions_json:      Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
 
     is_pre_revenue: Mapped[bool] = mapped_column(Boolean, default=False)
     disclaimer:     Mapped[str]  = mapped_column(Text, default="")

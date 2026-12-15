@@ -5,9 +5,10 @@
 # ============================================================
 
 # ─── Web Framework ──────────────────────────────────────────
-fastapi==0.115.0
+fastapi==0.135.1
+starlette==1.7.0          # newest Starlette that still supports Python 3.10 (your local venv); fixes the 0.38.x advisories
 uvicorn[standard]==0.30.6
-python-multipart==0.0.9
+python-multipart==0.0.32
 
 # ─── Data Validation ────────────────────────────────────────
 pydantic==2.8.2
@@ -15,20 +16,23 @@ pydantic-settings==2.4.0
 email-validator==2.2.0
 pwdlib[argon2]==0.2.1
 reportlab==4.2.5
-slowapi==0.1.9
 
 # ─── Database ───────────────────────────────────────────────
 sqlalchemy==2.0.35
+greenlet==3.1.1           # required by SQLAlchemy asyncio on every platform/Python version
 alembic==1.13.3
 aiosqlite==0.20.0          # async SQLite driver (local development / tests)
 asyncpg==0.30.0            # async PostgreSQL driver (production)
 
+# ─── Error monitoring (optional at runtime: active only when SENTRY_DSN is set) ─
+sentry-sdk==2.78.0         # 2.x API: send_default_pii, include_local_variables
+
 # ─── HTTP Client (for future AI provider calls) ─────────────
 httpx==0.27.2
-aiohttp==3.10.5
+# aiohttp removed: unused by the application
 
 # ─── Environment Management ─────────────────────────────────
-python-dotenv==1.0.1
+python-dotenv==1.2.4
 
 # ─── AI Providers (optional — install as needed) ────────────
 # openai==1.45.0
@@ -38,3 +42,4 @@ python-dotenv==1.0.1
 # ─── Testing (used by CI: python -m pytest) ─────────────────
 pytest==8.3.3
 pytest-asyncio==0.24.0
+pypdf==6.21.4              # tests read generated PDF text

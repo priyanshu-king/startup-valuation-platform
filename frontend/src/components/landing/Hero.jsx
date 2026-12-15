@@ -113,7 +113,7 @@ export default function Hero() {
             </a>
           </div>
           <div className="sv-hero__assurance">
-            <span>Model-based estimates</span><span>Visible assumptions</span><span>No account required</span>
+            <span>Model-based estimates</span><span>Visible assumptions</span><span>Free during preview</span>
           </div>
         </div>
 

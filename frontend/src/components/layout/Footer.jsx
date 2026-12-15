@@ -2,7 +2,6 @@
  * Footer Component
  */
 
-import { Link } from 'react-router-dom'
 import { ChartBarIcon } from '@heroicons/react/24/outline'
 
 export default function Footer() {

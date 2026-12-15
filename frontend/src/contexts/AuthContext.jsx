@@ -1,7 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { authApi, setApiCsrfToken } from '@/services/api'
+import { accountApi, authApi, setApiCsrfToken } from '@/services/api'
+import { applyTheme, fromServerPreferences, resetSettings, saveSettings } from '@/services/userSettings'
 
 const AuthContext = createContext(null)
+
+/** Copy server-side preferences into the local cache used by the tools. */
+async function syncPreferences() {
+  try {
+    const { data } = await accountApi.get()
+    const settings = fromServerPreferences(data.preferences)
+    saveSettings(settings)
+    applyTheme(settings.appearance.theme)
+  } catch {
+    // Preferences are optional for rendering; tools fall back to defaults.
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -16,13 +29,19 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true
-    authApi.me()
-      .then(({ data }) => { if (active) applySession(data) })
+    authApi.session()
+      .then(async ({ data }) => {
+        if (!active) return
+        if (data.authenticated) {
+          applySession(data)
+          await syncPreferences()
+        } else {
+          setApiCsrfToken('')
+        }
+      })
       .catch((requestError) => {
         setApiCsrfToken('')
-        if (active && requestError.status !== 401) {
-          setError(requestError.message || 'Could not verify the current session.')
-        }
+        if (active) setError(requestError.message || 'Could not verify the current session.')
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -30,19 +49,30 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials, register = false) => {
     const { data } = await (register ? authApi.register(credentials) : authApi.login(credentials))
+    // Where email verification is required, registering does not sign in yet.
+    if (data?.verification_required) return { pending: true, message: data.message }
     applySession(data)
+    await syncPreferences()
     return data.user
   }, [applySession])
 
-  const logout = useCallback(async () => {
-    await authApi.logout()
+  const clearLocal = useCallback(() => {
     setApiCsrfToken('')
     setUser(null)
+    resetSettings()
+    applyTheme('system')
   }, [])
 
+  const logout = useCallback(async () => {
+    await authApi.logout()
+    clearLocal()
+  }, [clearLocal])
+
+  const updateUser = useCallback((changes) => setUser((current) => (current ? { ...current, ...changes } : current)), [])
+
   const value = useMemo(() => ({
-    user, loading, error, login, logout,
-  }), [user, loading, error, login, logout])
+    user, loading, error, login, logout, clearLocal, updateUser,
+  }), [user, loading, error, login, logout, clearLocal, updateUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

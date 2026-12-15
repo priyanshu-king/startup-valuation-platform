@@ -40,19 +40,21 @@ A full-stack founder workspace for model-based valuation, financial planning, ru
 
 | | Module | What you get |
 | :-: | --- | --- |
-| 📊 | **Valuation engine** | Guided profile, financials, business and market intake, then a deterministic estimate with method breakdown, assumptions and low/base/high scenarios. |
-| 💸 | **Financial planner and runway** | Editable monthly forecasts: revenue, costs, net cash flow and closing cash. |
-| 🤝 | **Fundraising and cap table** | Priced-round dilution and ownership calculations. |
-| ✅ | **Investor readiness** | A founder checklist to see how prepared you are. |
-| 📄 | **Reports and PDF** | Owner-scoped report history with on-demand PDF downloads. |
-| 🗺️ | **Startup roadmaps** | Editable plans tailored to business type and stage (template-based drafts, not an AI service). |
-| ⚙️ | **Workspace and settings** | Account-backed reports alongside clearly marked browser-only preferences. |
+| 📊 | **Valuation engine** | Guided profile, financials, business and market intake, then a deterministic estimate with method breakdown, assumptions, data-completeness, limitations and low/base/high scenarios. |
+| 💸 | **Financial planner** | 12/24-month (up to 60) forecasts with gross margin, planned hires, profit/loss and cash, plus best/base/worst scenarios and charts. Saved per account. |
+| ⏳ | **Runway calculator** | Net burn, runway at today's burn and with growth, estimated cash-out month, break-even month and risk warnings. Saved per account. |
+| 🤝 | **Fundraising and cap table** | Pre/post-money, dilution, use of funds, investor allocation, and a cap table with pre-money option-pool top-up. Saved per account. |
+| 🗺️ | **Startup roadmap** | Ten-phase plan from just an idea, with dates, dependencies, a timeline and a technical or operational architecture (rule-based templates, not an AI service). Save, edit, export. |
+| ✅ | **Progress tracker** | Projects, milestones and tasks with deadlines, priorities, notes, overdue and upcoming views. Percentages come only from real task states. |
+| 📄 | **Reports and PDF** | PDFs for valuations, forecasts, runway, fundraising, cap tables, roadmaps and progress — rendered from saved data, with charts, observations and limitations. |
+| ⚙️ | **Settings** | Name, photo, currency, financial year, date format, theme, default assumptions, password change, active sessions, data export, workspace and account deletion. |
+| 💳 | **Pricing** | Free / Pro / Advisor comparison. Everything is free during the preview; subscriptions and payments are **not** implemented. |
 
 **Why it's different:** every number is traceable. The engine does not invent comparable-company data, and every assumption is shown next to the result.
 
 ## 🖼️ Product tour
 
-The app ships in a dark theme by default, with light text on deep surfaces. Sensitive data such as your email address is browser-only and never fabricated.
+The app uses a cream and forest-green identity with an optional dark theme for the workspace (Settings → Preferences).
 
 <div align="center">
   <table>
@@ -75,7 +77,7 @@ The app ships in a dark theme by default, with light text on deep surfaces. Sens
   </table>
 </div>
 
-> **Privacy note:** blur or crop your email address (`vampirerj2@gmail.com`) in any screenshots you add to `docs/screenshots/` before committing, since this repository is public.
+> **Privacy note:** blur or crop your email address in any screenshots you add to `docs/screenshots/` before committing, since this repository is public.
 
 ## 🧠 How the valuation works
 
@@ -107,7 +109,7 @@ flowchart LR
 | Layer | Technology |
 | --- | --- |
 | Frontend | React 18, Vite, Tailwind CSS, React Router, React Hook Form + Zod, Recharts, Framer Motion, Three.js |
-| Backend | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, SlowAPI rate limiting, ReportLab PDFs |
+| Backend | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, database-backed rate limiting, Resend email (verification and password reset), ReportLab PDFs |
 | Security | Argon2 hashing, revocable DB-backed sessions, CSRF protection |
 | Delivery | GitHub Actions CI for backend tests, frontend tests and build |
 
@@ -115,11 +117,11 @@ flowchart LR
 
 ```text
 ├── backend/
-│   ├── api/          # routers and endpoints (auth, valuation, reports, health)
+│   ├── routes/       # routers and endpoints (auth, account, valuation, reports, scenarios, roadmaps, progress, health)
 │   ├── core/         # config, security, rate limiting
 │   ├── models/       # SQLAlchemy models
 │   ├── schemas/      # Pydantic schemas
-│   ├── services/     # valuation and report logic
+│   ├── services/     # valuation engine, planning calculations, PDF reports
 │   ├── alembic/      # database migrations
 │   └── tests/        # pytest suite
 ├── frontend/src/
@@ -129,7 +131,7 @@ flowchart LR
 └── .github/workflows # CI
 ```
 
-The valuation engine uses founder-entered figures and illustrative stage revenue multiples; it does not fetch or invent comparable-company data. Forecasts are scenario estimates, not verified actuals. The roadmap builder creates an editable draft in the current page session and does not persist roadmaps.
+The valuation engine uses founder-entered figures and illustrative stage revenue multiples; it does not fetch or invent comparable-company data. Forecasts are scenario estimates, not verified actuals. Planning formulas exist twice — `frontend/src/services/financialCalculations.js` for live previews and `backend/services/planning_service.py`, which recomputes every saved scenario — and `backend/tests/fixtures/planning_cases.json` (hand-calculated cases) is run by both test suites to keep them identical.
 
 ## 🚀 Quick start
 
@@ -185,7 +187,7 @@ Open `http://localhost:5173`. Vite proxies `/api` requests to `http://127.0.0.1:
 
 The backend reads environment variables (or a local `.env` file) from its working directory. Copy `.env.example` to `backend/.env` only if you need to customize local settings. Never commit `.env` files or real credentials. The valuation calculation and roadmap templates do not require an LLM API key.
 
-For production, set `ENVIRONMENT=production`, `DEBUG=false`, and explicit HTTPS-only `CORS_ORIGINS`. Configure secret management, TLS, database access controls, backups, tested restoration, retention, monitoring, and shared rate limiting before accepting real customer data.
+For production, set `ENVIRONMENT=production`, `DEBUG=false`, and explicit HTTPS-only `CORS_ORIGINS`. Configure secret management, TLS, database access controls, backups, tested restoration, retention, and monitoring before accepting real customer data. Production also requires Resend email settings and `CLIENT_IP_HEADER` — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 🔌 API at a glance
 
@@ -211,6 +213,18 @@ For production, set `ENVIRONMENT=production`, `DEBUG=false`, and explicit HTTPS-
 | `GET` | `/api/reports/{id}` | Read an owned report and its assumptions |
 | `GET` | `/api/reports/{id}/pdf` | Generate an owned PDF on demand |
 | `DELETE` | `/api/reports/{id}` | Delete an owned report and valuation |
+| `GET` | `/api/auth/session` | Sign-in status (200 for anonymous visitors) |
+| `GET/POST` | `/api/scenarios` | List / save planning scenarios (`financial_plan`, `runway`, `fundraising`, `cap_table`) — results recomputed on the server |
+| `GET/PUT/DELETE` | `/api/scenarios/{id}` | Read / update / delete; `GET /api/scenarios/{id}/pdf` for the PDF |
+| `GET/POST` | `/api/roadmaps` | List / save roadmaps; `/{id}` read, update, delete; `/{id}/pdf`; `POST /{id}/track` creates a progress project |
+| `GET/POST` | `/api/projects` | Progress projects; `/{id}` read, update, delete; `/{id}/pdf`; `POST /{id}/milestones` |
+| `PATCH/DELETE` | `/api/milestones/{id}`, `/api/tasks/{id}` | Update or delete; `POST /api/milestones/{id}/tasks` adds a task |
+| `GET` | `/api/progress/summary` | Overdue tasks and upcoming milestones |
+| `GET/PATCH/PUT` | `/api/account`, `/profile`, `/avatar`, `/preferences` | Account settings |
+| `POST` | `/api/account/password` | Change password (signs out other sessions) |
+| `GET/DELETE/POST` | `/api/account/sessions`, `/sessions/{id}`, `/sessions/revoke-others` | Active sessions |
+| `GET` | `/api/account/export` | Download all of your data as JSON |
+| `POST/DELETE` | `/api/account/delete-workspace`, `/api/account` | Delete saved data / delete the account |
 
 Valuation requests contain `profile`, `financials`, `business`, and `market` objects. `stage` must be one of `idea`, `pre_seed`, `seed`, `series_a`, `series_b`, or `series_c_plus`; `business_model` must be one of `saas`, `marketplace`, `ecommerce`, `fintech`, `edtech`, `healthtech`, or `other`. Market sizes are entered in INR crore and must satisfy `TAM >= SAM >= SOM`.
 
@@ -220,15 +234,17 @@ Revenue methods use annual revenue (or monthly revenue × 12 when annual revenue
 
 Where inputs allow, the response also includes financial-health, growth, investor-readiness, runway, and LTV/CAC signals. These are model-derived indicators, not independent diligence.
 
-Financial planner and runway inputs, settings, readiness checklists, and roadmap drafts are not persisted to the backend. Currency settings change display formatting only; they do not convert values or change valuation calculations. Forecasts compound entered monthly revenue and total expenses by their respective monthly growth assumptions. Net cash flow is revenue minus operating expenses, payroll, marketing, and other costs; closing cash carries forward. Projections exclude taxes, financing changes, working capital, and seasonality.
+Planning scenarios, roadmaps, progress and preferences are saved per account (the investor-readiness checklist remains browser-only). Currency settings change display formatting only; they do not convert values or change valuation calculations. Forecasts compound entered monthly revenue and operating costs by their monthly growth assumptions; cost of revenue = revenue × (1 − gross margin); planned hires add a fixed monthly cost from their start month; profit/loss = revenue − cost of revenue − operating costs; closing cash carries forward. Best/worst cases shift monthly revenue growth by ± the scenario spread. Projections exclude taxes, financing changes, working capital, and seasonality.
 
 ## 🔒 Security
 
-- Authentication uses Argon2 password hashes and opaque, revocable database-backed sessions. Session cookies are HttpOnly and SameSite Strict; state-changing authenticated requests require a CSRF token and trusted Origin.
-- New valuation reports are owner-scoped. Legacy records without an owner remain unowned and are not exposed in report history.
-- Settings and several founder tools are browser-local or session-only. Roadmaps are not persisted and the roadmap workspace does not expose private records.
-- Email verification, password recovery, account deletion, organization isolation, production backups, and infrastructure provisioning are not included.
-- SQLite is the default local database. Review deployment security and data-retention requirements before using real customer data.
+- Authentication uses Argon2 password hashes and opaque, revocable database-backed sessions (stored hashed). Cookies are HttpOnly, SameSite Strict, Secure in production and scoped to `/api`.
+- Every private route checks ownership on the server; other users' ids return 404. State-changing routes require a CSRF token and a trusted Origin. `tests/test_security_audit.py` walks the live route table so a new endpoint without these checks fails CI.
+- Users can change their password (other sessions are signed out), review and revoke sessions, export their data, and delete their workspace or account.
+- Unexpected errors return JSON with a request ID and never leak internals; responses carry `nosniff`, `DENY` framing and `no-store` caching headers; HSTS in production.
+- Legacy records without an owner remain unowned and are never exposed.
+
+**Still open (be aware before production):** there is no multi-user organisation/advisor collaboration; backups depend on your database host (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ## 🧪 Tests
 
@@ -243,76 +259,79 @@ npm run build
 
 ## 🚀 Deploy
 
-**Live:** <https://startup-valuation-platform.vercel.app> ·
-[health check](https://startup-valuation-platform.vercel.app/api/health) ·
-[API docs](https://startup-valuation-platform.vercel.app/api/docs)
+Full production, migration and backup instructions: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
-The Vercel project is connected to this GitHub repository (production branch `main`),
-so every merge to `main` ships a new production deployment. The database is a hosted
-Supabase PostgreSQL project (`us-east-1`) reached through the Supavisor pooler.
+There is no public production deployment yet. The project is deployed in two parts:
 
-This repository is ready to deploy as a **single Vercel project**: Vercel builds the
-Vite frontend to static files and runs the FastAPI backend as a Python serverless
-function (`api/index.py`). Because both are served from the same origin, the browser
-calls `/api` directly — no CORS or `VITE_API_BASE_URL` configuration is required.
+| Part | Where | Status |
+| --- | --- | --- |
+| React frontend (`frontend/`) | Netlify, configured by [`netlify.toml`](netlify.toml) | Ready to connect |
+| FastAPI backend (`backend/`) + PostgreSQL | **Separate hosting required.** Netlify does not run Python servers. | Host not chosen yet |
 
-Production needs a hosted PostgreSQL database (SQLite is local-only and is not
-persisted by serverless functions). Any Postgres provider works — Neon, Supabase,
-Vercel Postgres, Railway, etc.
+### Netlify frontend
 
-### Vercel project settings
+[`netlify.toml`](netlify.toml) builds the app from `frontend/` with Node 20, publishes
+`frontend/dist`, adds the security headers, and sends every page path to `index.html`
+so React Router deep links and refreshes work. It does **not** forward `/api` anywhere:
+requests to `/api` on the Netlify site get a 404.
 
-| Setting | Value |
-| --- | --- |
-| Framework preset | Other |
-| Root directory | repository root |
-| Install command | `npm --prefix frontend ci` |
-| Build command | `npm --prefix frontend run build` |
-| Output directory | `frontend/dist` |
+1. Deploy the backend first (next section) and note its HTTPS address.
+2. In Netlify, open the site, then **Site configuration → Environment variables**, and add
+   `VITE_API_BASE_URL` (scope: Builds) = your backend address ending in `/api`, for example
+   `https://api.<your-domain>/api`. It is read at build time, so redeploy after changing it.
+3. Add the backend's origin (for example `https://api.<your-domain>`) to `connect-src` in the
+   `Content-Security-Policy` header in `netlify.toml`; otherwise the browser blocks API calls.
+4. On the backend, add the Netlify site's exact origin (for example `https://<your-domain>`)
+   to `CORS_ORIGINS` and set `APP_BASE_URL` to the same address.
+5. Connect the GitHub repository in Netlify (or deploy with the Netlify CLI) only when the
+   backend is live. With a Git-connected site, every push to `main` deploys.
 
-These values are already committed in [`vercel.json`](vercel.json), together with the
-`/api/*` → Python function rewrite and the SPA fallback.
+**Use a subdomain of the frontend's domain for the API** (for example `<your-domain>` for the
+site and `api.<your-domain>` for the backend). The session cookie is `SameSite=Strict`, so
+the browser only sends it to an API on the same site; an API on an unrelated domain (such as
+a default `*.onrender.com` or `*.vercel.app` address) cannot keep users signed in.
 
-### Environment variables
+### Backend hosting
 
-Set these in **Project → Settings → Environment Variables** (production and preview):
+The backend is a standard ASGI app (`backend/main.py`), started from the `backend/` folder with
+`uvicorn main:app --host 0.0.0.0 --port $PORT`. It needs:
+
+- Python 3.12 and `pip install -r requirements.txt`
+- a hosted PostgreSQL database (SQLite is for local development only)
+- `alembic -c alembic.ini upgrade head` from the repository root before the first start
+- the environment variables below, set in the host's dashboard, never committed
+
+The repository also contains a single-project Vercel setup ([`vercel.json`](vercel.json) +
+[`api/index.py`](api/index.py)) that serves the frontend and the API from one origin, if you
+prefer that instead of Netlify.
+
+### Environment variables (backend)
 
 | Variable | Example | Notes |
 | --- | --- | --- |
 | `ENVIRONMENT` | `production` | Required. Enables secure cookies and HSTS. |
 | `DEBUG` | `false` | Required. Production refuses to boot with debug on. |
 | `DATABASE_URL` | `postgresql://user:pass@host:5432/postgres` | Hosted Postgres URL. `postgres://` and `postgresql+asyncpg://` are normalised automatically. |
-| `CORS_ORIGINS` | `https://your-app.vercel.app` | Comma-separated, explicit HTTPS origins (the production deployment only). |
+| `CORS_ORIGINS` | `https://<your-domain>` | Comma-separated, explicit HTTPS origins of the frontend. |
+| `APP_BASE_URL` | `https://<your-domain>` | Public address of the frontend, used in email links. |
 
-SQLite remains the default when `DATABASE_URL` is unset, which keeps local
-development and the test suite unchanged.
-
-### First deploy
-
-1. Push the repository to GitHub.
-2. On [vercel.com](https://vercel.com), click **Add New → Project** and import this repository.
-3. Keep the root directory and the detected settings above, add the environment
-   variables, and click **Deploy**.
-4. Tables are created automatically on the first cold start (`Base.metadata.create_all`),
-   so no migration step is required for a fresh database. Alembic remains available for
-   schema evolution:
-
-   ```sh
-   cd backend && alembic upgrade head
-   ```
+The complete list (email, Sentry, client IP, rate limits) is in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Run
+`python backend/scripts/check_production_config.py --env-file <file>` before the first deploy;
+it prints no secrets. SQLite remains the default when `DATABASE_URL` is unset, which keeps
+local development and the test suite unchanged.
 
 ### Verify the deployment
 
 ```sh
-curl -i https://your-app.vercel.app/api/health
-curl -i https://your-app.vercel.app/api/docs
+curl -i https://<your-backend>/api/health
+curl -i https://<your-domain>/app/reports      # 200: SPA routing works on Netlify
 ```
 
-- `GET /api/health` returns `{"status": "ok", ...}` when the function is live.
+- `GET /api/health` returns `{"status": "ok", ...}` when the backend is live.
 - Register an account in the UI, run a valuation, and confirm it appears in **Reports** —
   that round trip proves frontend → backend → PostgreSQL are all connected.
 
 ## License
 
 No license has been specified. Public repository visibility does not grant permission to reuse, distribute, or modify this project.
-

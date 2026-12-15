@@ -1,0 +1,1293 @@
+{
+ "note": "Generated from Intl.NumberFormat; checked by backend/tests/test_money.py and frontend/tests/currency.test.js.",
+ "cases": [
+  {
+   "value": 0,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹0",
+   "pdf": "INR 0"
+  },
+  {
+   "value": 0.4,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹0",
+   "pdf": "INR 0"
+  },
+  {
+   "value": 0.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1",
+   "pdf": "INR 1"
+  },
+  {
+   "value": -0.4,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹0",
+   "pdf": "INR 0"
+  },
+  {
+   "value": -0.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "-₹1",
+   "pdf": "-INR 1"
+  },
+  {
+   "value": 1.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹2",
+   "pdf": "INR 2"
+  },
+  {
+   "value": 2.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹3",
+   "pdf": "INR 3"
+  },
+  {
+   "value": -2.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "-₹3",
+   "pdf": "-INR 3"
+  },
+  {
+   "value": 999.4,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹999",
+   "pdf": "INR 999"
+  },
+  {
+   "value": 999.5,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1,000",
+   "pdf": "INR 1,000"
+  },
+  {
+   "value": 1000,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1,000",
+   "pdf": "INR 1,000"
+  },
+  {
+   "value": 99999,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹99,999",
+   "pdf": "INR 99,999"
+  },
+  {
+   "value": 100000,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1,00,000",
+   "pdf": "INR 1,00,000"
+  },
+  {
+   "value": 1234567,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹12,34,567",
+   "pdf": "INR 12,34,567"
+  },
+  {
+   "value": 2909115,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹29,09,115",
+   "pdf": "INR 29,09,115"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "-₹21,41,435",
+   "pdf": "-INR 21,41,435"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1,23,45,679",
+   "pdf": "INR 1,23,45,679"
+  },
+  {
+   "value": 123456789,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹12,34,56,789",
+   "pdf": "INR 12,34,56,789"
+  },
+  {
+   "value": 1000000000,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1,00,00,00,000",
+   "pdf": "INR 1,00,00,00,000"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹29,09,115",
+   "pdf": "INR 29,09,115"
+  },
+  {
+   "value": 1.005,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹1",
+   "pdf": "INR 1"
+  },
+  {
+   "value": 0.125,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "₹0",
+   "pdf": "INR 0"
+  },
+  {
+   "value": -6141435,
+   "currency": "INR",
+   "decimals": 0,
+   "screen": "-₹61,41,435",
+   "pdf": "-INR 61,41,435"
+  },
+  {
+   "value": 0,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹0.00",
+   "pdf": "INR 0.00"
+  },
+  {
+   "value": 0.4,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹0.40",
+   "pdf": "INR 0.40"
+  },
+  {
+   "value": 0.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹0.50",
+   "pdf": "INR 0.50"
+  },
+  {
+   "value": -0.4,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "-₹0.40",
+   "pdf": "-INR 0.40"
+  },
+  {
+   "value": -0.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "-₹0.50",
+   "pdf": "-INR 0.50"
+  },
+  {
+   "value": 1.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1.50",
+   "pdf": "INR 1.50"
+  },
+  {
+   "value": 2.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹2.50",
+   "pdf": "INR 2.50"
+  },
+  {
+   "value": -2.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "-₹2.50",
+   "pdf": "-INR 2.50"
+  },
+  {
+   "value": 999.4,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹999.40",
+   "pdf": "INR 999.40"
+  },
+  {
+   "value": 999.5,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹999.50",
+   "pdf": "INR 999.50"
+  },
+  {
+   "value": 1000,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1,000.00",
+   "pdf": "INR 1,000.00"
+  },
+  {
+   "value": 99999,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹99,999.00",
+   "pdf": "INR 99,999.00"
+  },
+  {
+   "value": 100000,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1,00,000.00",
+   "pdf": "INR 1,00,000.00"
+  },
+  {
+   "value": 1234567,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹12,34,567.00",
+   "pdf": "INR 12,34,567.00"
+  },
+  {
+   "value": 2909115,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹29,09,115.00",
+   "pdf": "INR 29,09,115.00"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "-₹21,41,435.40",
+   "pdf": "-INR 21,41,435.40"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1,23,45,678.90",
+   "pdf": "INR 1,23,45,678.90"
+  },
+  {
+   "value": 123456789,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹12,34,56,789.00",
+   "pdf": "INR 12,34,56,789.00"
+  },
+  {
+   "value": 1000000000,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1,00,00,00,000.00",
+   "pdf": "INR 1,00,00,00,000.00"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹29,09,115.46",
+   "pdf": "INR 29,09,115.46"
+  },
+  {
+   "value": 1.005,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹1.01",
+   "pdf": "INR 1.01"
+  },
+  {
+   "value": 0.125,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "₹0.13",
+   "pdf": "INR 0.13"
+  },
+  {
+   "value": -6141435,
+   "currency": "INR",
+   "decimals": 2,
+   "screen": "-₹61,41,435.00",
+   "pdf": "-INR 61,41,435.00"
+  },
+  {
+   "value": 0,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$0",
+   "pdf": "USD 0"
+  },
+  {
+   "value": 0.4,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$0",
+   "pdf": "USD 0"
+  },
+  {
+   "value": 0.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1",
+   "pdf": "USD 1"
+  },
+  {
+   "value": -0.4,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$0",
+   "pdf": "USD 0"
+  },
+  {
+   "value": -0.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "-$1",
+   "pdf": "-USD 1"
+  },
+  {
+   "value": 1.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$2",
+   "pdf": "USD 2"
+  },
+  {
+   "value": 2.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$3",
+   "pdf": "USD 3"
+  },
+  {
+   "value": -2.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "-$3",
+   "pdf": "-USD 3"
+  },
+  {
+   "value": 999.4,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$999",
+   "pdf": "USD 999"
+  },
+  {
+   "value": 999.5,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1,000",
+   "pdf": "USD 1,000"
+  },
+  {
+   "value": 1000,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1,000",
+   "pdf": "USD 1,000"
+  },
+  {
+   "value": 99999,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$99,999",
+   "pdf": "USD 99,999"
+  },
+  {
+   "value": 100000,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$100,000",
+   "pdf": "USD 100,000"
+  },
+  {
+   "value": 1234567,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1,234,567",
+   "pdf": "USD 1,234,567"
+  },
+  {
+   "value": 2909115,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$2,909,115",
+   "pdf": "USD 2,909,115"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "-$2,141,435",
+   "pdf": "-USD 2,141,435"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$12,345,679",
+   "pdf": "USD 12,345,679"
+  },
+  {
+   "value": 123456789,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$123,456,789",
+   "pdf": "USD 123,456,789"
+  },
+  {
+   "value": 1000000000,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1,000,000,000",
+   "pdf": "USD 1,000,000,000"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$2,909,115",
+   "pdf": "USD 2,909,115"
+  },
+  {
+   "value": 1.005,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$1",
+   "pdf": "USD 1"
+  },
+  {
+   "value": 0.125,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "$0",
+   "pdf": "USD 0"
+  },
+  {
+   "value": -6141435,
+   "currency": "USD",
+   "decimals": 0,
+   "screen": "-$6,141,435",
+   "pdf": "-USD 6,141,435"
+  },
+  {
+   "value": 0,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$0.00",
+   "pdf": "USD 0.00"
+  },
+  {
+   "value": 0.4,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$0.40",
+   "pdf": "USD 0.40"
+  },
+  {
+   "value": 0.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$0.50",
+   "pdf": "USD 0.50"
+  },
+  {
+   "value": -0.4,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "-$0.40",
+   "pdf": "-USD 0.40"
+  },
+  {
+   "value": -0.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "-$0.50",
+   "pdf": "-USD 0.50"
+  },
+  {
+   "value": 1.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$1.50",
+   "pdf": "USD 1.50"
+  },
+  {
+   "value": 2.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$2.50",
+   "pdf": "USD 2.50"
+  },
+  {
+   "value": -2.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "-$2.50",
+   "pdf": "-USD 2.50"
+  },
+  {
+   "value": 999.4,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$999.40",
+   "pdf": "USD 999.40"
+  },
+  {
+   "value": 999.5,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$999.50",
+   "pdf": "USD 999.50"
+  },
+  {
+   "value": 1000,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$1,000.00",
+   "pdf": "USD 1,000.00"
+  },
+  {
+   "value": 99999,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$99,999.00",
+   "pdf": "USD 99,999.00"
+  },
+  {
+   "value": 100000,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$100,000.00",
+   "pdf": "USD 100,000.00"
+  },
+  {
+   "value": 1234567,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$1,234,567.00",
+   "pdf": "USD 1,234,567.00"
+  },
+  {
+   "value": 2909115,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$2,909,115.00",
+   "pdf": "USD 2,909,115.00"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "-$2,141,435.40",
+   "pdf": "-USD 2,141,435.40"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$12,345,678.90",
+   "pdf": "USD 12,345,678.90"
+  },
+  {
+   "value": 123456789,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$123,456,789.00",
+   "pdf": "USD 123,456,789.00"
+  },
+  {
+   "value": 1000000000,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$1,000,000,000.00",
+   "pdf": "USD 1,000,000,000.00"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$2,909,115.46",
+   "pdf": "USD 2,909,115.46"
+  },
+  {
+   "value": 1.005,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$1.01",
+   "pdf": "USD 1.01"
+  },
+  {
+   "value": 0.125,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "$0.13",
+   "pdf": "USD 0.13"
+  },
+  {
+   "value": -6141435,
+   "currency": "USD",
+   "decimals": 2,
+   "screen": "-$6,141,435.00",
+   "pdf": "-USD 6,141,435.00"
+  },
+  {
+   "value": 0,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£0",
+   "pdf": "GBP 0"
+  },
+  {
+   "value": 0.4,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£0",
+   "pdf": "GBP 0"
+  },
+  {
+   "value": 0.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1",
+   "pdf": "GBP 1"
+  },
+  {
+   "value": -0.4,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£0",
+   "pdf": "GBP 0"
+  },
+  {
+   "value": -0.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "-£1",
+   "pdf": "-GBP 1"
+  },
+  {
+   "value": 1.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£2",
+   "pdf": "GBP 2"
+  },
+  {
+   "value": 2.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£3",
+   "pdf": "GBP 3"
+  },
+  {
+   "value": -2.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "-£3",
+   "pdf": "-GBP 3"
+  },
+  {
+   "value": 999.4,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£999",
+   "pdf": "GBP 999"
+  },
+  {
+   "value": 999.5,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1,000",
+   "pdf": "GBP 1,000"
+  },
+  {
+   "value": 1000,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1,000",
+   "pdf": "GBP 1,000"
+  },
+  {
+   "value": 99999,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£99,999",
+   "pdf": "GBP 99,999"
+  },
+  {
+   "value": 100000,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£100,000",
+   "pdf": "GBP 100,000"
+  },
+  {
+   "value": 1234567,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1,234,567",
+   "pdf": "GBP 1,234,567"
+  },
+  {
+   "value": 2909115,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£2,909,115",
+   "pdf": "GBP 2,909,115"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "-£2,141,435",
+   "pdf": "-GBP 2,141,435"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£12,345,679",
+   "pdf": "GBP 12,345,679"
+  },
+  {
+   "value": 123456789,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£123,456,789",
+   "pdf": "GBP 123,456,789"
+  },
+  {
+   "value": 1000000000,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1,000,000,000",
+   "pdf": "GBP 1,000,000,000"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£2,909,115",
+   "pdf": "GBP 2,909,115"
+  },
+  {
+   "value": 1.005,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£1",
+   "pdf": "GBP 1"
+  },
+  {
+   "value": 0.125,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "£0",
+   "pdf": "GBP 0"
+  },
+  {
+   "value": -6141435,
+   "currency": "GBP",
+   "decimals": 0,
+   "screen": "-£6,141,435",
+   "pdf": "-GBP 6,141,435"
+  },
+  {
+   "value": 0,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£0.00",
+   "pdf": "GBP 0.00"
+  },
+  {
+   "value": 0.4,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£0.40",
+   "pdf": "GBP 0.40"
+  },
+  {
+   "value": 0.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£0.50",
+   "pdf": "GBP 0.50"
+  },
+  {
+   "value": -0.4,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "-£0.40",
+   "pdf": "-GBP 0.40"
+  },
+  {
+   "value": -0.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "-£0.50",
+   "pdf": "-GBP 0.50"
+  },
+  {
+   "value": 1.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£1.50",
+   "pdf": "GBP 1.50"
+  },
+  {
+   "value": 2.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£2.50",
+   "pdf": "GBP 2.50"
+  },
+  {
+   "value": -2.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "-£2.50",
+   "pdf": "-GBP 2.50"
+  },
+  {
+   "value": 999.4,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£999.40",
+   "pdf": "GBP 999.40"
+  },
+  {
+   "value": 999.5,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£999.50",
+   "pdf": "GBP 999.50"
+  },
+  {
+   "value": 1000,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£1,000.00",
+   "pdf": "GBP 1,000.00"
+  },
+  {
+   "value": 99999,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£99,999.00",
+   "pdf": "GBP 99,999.00"
+  },
+  {
+   "value": 100000,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£100,000.00",
+   "pdf": "GBP 100,000.00"
+  },
+  {
+   "value": 1234567,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£1,234,567.00",
+   "pdf": "GBP 1,234,567.00"
+  },
+  {
+   "value": 2909115,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£2,909,115.00",
+   "pdf": "GBP 2,909,115.00"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "-£2,141,435.40",
+   "pdf": "-GBP 2,141,435.40"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£12,345,678.90",
+   "pdf": "GBP 12,345,678.90"
+  },
+  {
+   "value": 123456789,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£123,456,789.00",
+   "pdf": "GBP 123,456,789.00"
+  },
+  {
+   "value": 1000000000,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£1,000,000,000.00",
+   "pdf": "GBP 1,000,000,000.00"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£2,909,115.46",
+   "pdf": "GBP 2,909,115.46"
+  },
+  {
+   "value": 1.005,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£1.01",
+   "pdf": "GBP 1.01"
+  },
+  {
+   "value": 0.125,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "£0.13",
+   "pdf": "GBP 0.13"
+  },
+  {
+   "value": -6141435,
+   "currency": "GBP",
+   "decimals": 2,
+   "screen": "-£6,141,435.00",
+   "pdf": "-GBP 6,141,435.00"
+  },
+  {
+   "value": 0,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€0",
+   "pdf": "EUR 0"
+  },
+  {
+   "value": 0.4,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€0",
+   "pdf": "EUR 0"
+  },
+  {
+   "value": 0.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1",
+   "pdf": "EUR 1"
+  },
+  {
+   "value": -0.4,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€0",
+   "pdf": "EUR 0"
+  },
+  {
+   "value": -0.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "-€1",
+   "pdf": "-EUR 1"
+  },
+  {
+   "value": 1.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€2",
+   "pdf": "EUR 2"
+  },
+  {
+   "value": 2.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€3",
+   "pdf": "EUR 3"
+  },
+  {
+   "value": -2.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "-€3",
+   "pdf": "-EUR 3"
+  },
+  {
+   "value": 999.4,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€999",
+   "pdf": "EUR 999"
+  },
+  {
+   "value": 999.5,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1,000",
+   "pdf": "EUR 1,000"
+  },
+  {
+   "value": 1000,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1,000",
+   "pdf": "EUR 1,000"
+  },
+  {
+   "value": 99999,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€99,999",
+   "pdf": "EUR 99,999"
+  },
+  {
+   "value": 100000,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€100,000",
+   "pdf": "EUR 100,000"
+  },
+  {
+   "value": 1234567,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1,234,567",
+   "pdf": "EUR 1,234,567"
+  },
+  {
+   "value": 2909115,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€2,909,115",
+   "pdf": "EUR 2,909,115"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "-€2,141,435",
+   "pdf": "-EUR 2,141,435"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€12,345,679",
+   "pdf": "EUR 12,345,679"
+  },
+  {
+   "value": 123456789,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€123,456,789",
+   "pdf": "EUR 123,456,789"
+  },
+  {
+   "value": 1000000000,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1,000,000,000",
+   "pdf": "EUR 1,000,000,000"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€2,909,115",
+   "pdf": "EUR 2,909,115"
+  },
+  {
+   "value": 1.005,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€1",
+   "pdf": "EUR 1"
+  },
+  {
+   "value": 0.125,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "€0",
+   "pdf": "EUR 0"
+  },
+  {
+   "value": -6141435,
+   "currency": "EUR",
+   "decimals": 0,
+   "screen": "-€6,141,435",
+   "pdf": "-EUR 6,141,435"
+  },
+  {
+   "value": 0,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€0.00",
+   "pdf": "EUR 0.00"
+  },
+  {
+   "value": 0.4,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€0.40",
+   "pdf": "EUR 0.40"
+  },
+  {
+   "value": 0.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€0.50",
+   "pdf": "EUR 0.50"
+  },
+  {
+   "value": -0.4,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "-€0.40",
+   "pdf": "-EUR 0.40"
+  },
+  {
+   "value": -0.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "-€0.50",
+   "pdf": "-EUR 0.50"
+  },
+  {
+   "value": 1.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€1.50",
+   "pdf": "EUR 1.50"
+  },
+  {
+   "value": 2.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€2.50",
+   "pdf": "EUR 2.50"
+  },
+  {
+   "value": -2.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "-€2.50",
+   "pdf": "-EUR 2.50"
+  },
+  {
+   "value": 999.4,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€999.40",
+   "pdf": "EUR 999.40"
+  },
+  {
+   "value": 999.5,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€999.50",
+   "pdf": "EUR 999.50"
+  },
+  {
+   "value": 1000,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€1,000.00",
+   "pdf": "EUR 1,000.00"
+  },
+  {
+   "value": 99999,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€99,999.00",
+   "pdf": "EUR 99,999.00"
+  },
+  {
+   "value": 100000,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€100,000.00",
+   "pdf": "EUR 100,000.00"
+  },
+  {
+   "value": 1234567,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€1,234,567.00",
+   "pdf": "EUR 1,234,567.00"
+  },
+  {
+   "value": 2909115,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€2,909,115.00",
+   "pdf": "EUR 2,909,115.00"
+  },
+  {
+   "value": -2141435.4,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "-€2,141,435.40",
+   "pdf": "-EUR 2,141,435.40"
+  },
+  {
+   "value": 12345678.9,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€12,345,678.90",
+   "pdf": "EUR 12,345,678.90"
+  },
+  {
+   "value": 123456789,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€123,456,789.00",
+   "pdf": "EUR 123,456,789.00"
+  },
+  {
+   "value": 1000000000,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€1,000,000,000.00",
+   "pdf": "EUR 1,000,000,000.00"
+  },
+  {
+   "value": 2909115.455,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€2,909,115.46",
+   "pdf": "EUR 2,909,115.46"
+  },
+  {
+   "value": 1.005,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€1.01",
+   "pdf": "EUR 1.01"
+  },
+  {
+   "value": 0.125,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "€0.13",
+   "pdf": "EUR 0.13"
+  },
+  {
+   "value": -6141435,
+   "currency": "EUR",
+   "decimals": 2,
+   "screen": "-€6,141,435.00",
+   "pdf": "-EUR 6,141,435.00"
+  }
+ ]
+}

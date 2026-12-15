@@ -1,32 +1,51 @@
 /**
  * Landing Page  —  /
- * ==================
- * Composes all landing sections in order.
+ * Composes the public marketing sections in order. Hash links (/#pricing)
+ * scroll to the matching section after render.
  */
-import Navbar           from '@/components/landing/Navbar'
-import Hero             from '@/components/landing/Hero'
-import ValueStrip       from '@/components/landing/ValueStrip'
-import Features         from '@/components/landing/Features'
-import HowItWorks       from '@/components/landing/HowItWorks'
-import ValuationMethods from '@/components/landing/ValuationMethods'
-import CTASection       from '@/components/landing/CTASection'
-import Footer           from '@/components/landing/Footer'
-import PricingAndFAQ    from '@/components/landing/PricingAndFAQ'
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import SiteNav from '@/components/site/SiteNav'
+import SiteFooter from '@/components/site/SiteFooter'
+import Hero from '@/components/site/Hero'
+import {
+  CaseStudies, DashboardPreview, FAQ, Features, FinalCTA, Founder, HowItWorks,
+  InvestorReadiness, Methodology, PlanningTools, Pricing, RoadmapIntro,
+} from '@/components/site/Sections'
+
+export function useHashScroll() {
+  // `key` changes on every navigation, so clicking the same #section link
+  // again (after scrolling away) still scrolls back to it.
+  const { hash, pathname, key } = useLocation()
+  useEffect(() => {
+    if (!hash) { window.scrollTo(0, 0); return }
+    const id = decodeURIComponent(hash.slice(1))
+    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+    return () => window.clearTimeout(timer)
+  }, [hash, pathname, key])
+}
 
 export default function LandingPage() {
+  useHashScroll()
   return (
-    <div className="landing-shell">
-      <Navbar />
+    <div className="lp">
+      <SiteNav />
       <main>
         <Hero />
-        <ValueStrip />
-        <Features />
         <HowItWorks />
-        <ValuationMethods />
-        <PricingAndFAQ />
-        <CTASection />
+        <Features />
+        <Methodology />
+        <PlanningTools />
+        <RoadmapIntro />
+        <InvestorReadiness />
+        <DashboardPreview />
+        <Pricing />
+        <CaseStudies />
+        <Founder />
+        <FAQ />
+        <FinalCTA />
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   )
 }

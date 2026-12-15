@@ -16,13 +16,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from routes.dependencies import CurrentUser, require_csrf
+from routes.dependencies import CurrentUser, require_csrf, require_trusted_origin
 from database.session import get_db
 from schemas.valuation import ValuationRequest, ValuationResponse, MethodResult
 from services.valuation_service import get_valuation_engine
 from services.ai_service import get_ai_service
 from models.security import ValuationReport
 from models.valuation import StartupProfile, ValuationResult
+from services.company_service import company_for_valuation, touch
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ async def calculate_valuation(
     db: Annotated[AsyncSession, Depends(get_db)],
     user: CurrentUser,
     _: Annotated[None, Depends(require_csrf)],
+    __: Annotated[None, Depends(require_trusted_origin)],
 ) -> ValuationResponse:
     """
     Full valuation pipeline:
@@ -56,9 +58,14 @@ async def calculate_valuation(
     engine = get_valuation_engine()
     ai_svc = get_ai_service()
 
+    # Fields left blank are reported as "not entered"; everything below works
+    # with them as 0, exactly as before they could be distinguished.
+    provided = payload.provided_fields()
+    payload = payload.with_missing_as_zero()
+
     # ── 1. Run valuation engine ───────────────────────────────────────────────
     try:
-        result = engine.compute(payload)
+        result = engine.compute(payload, provided=provided)
     except Exception as exc:
         logger.exception("Valuation calculation failed")
         raise HTTPException(
@@ -87,9 +94,11 @@ async def calculate_valuation(
 
     result["ai_analysis"] = ai_analysis
 
-    # ── 3. Persist startup profile ────────────────────────────────────────────
+    # ── 3. Resolve the company (owner-checked) and persist the profile ────────
+    company = await company_for_valuation(db, user.id, payload.company_id, payload.profile.model_dump())
     profile_row = StartupProfile(
         owner_id=user.id,
+        company_id=company.id,
         name=payload.profile.name,
         industry=payload.profile.industry,
         country=payload.profile.country,
@@ -127,6 +136,7 @@ async def calculate_valuation(
     valuation_row = ValuationResult(
         startup_profile_id=profile_row.id,
         owner_id=user.id,
+        company_id=company.id,
         valuation_low=result["valuation_low"],
         valuation_base=result["valuation_base"],
         valuation_high=result["valuation_high"],
@@ -148,10 +158,12 @@ async def calculate_valuation(
     await db.flush()
     db.add(ValuationReport(user_id=user.id, valuation_id=valuation_row.id, status="ready"))
     await db.flush()
+    await touch(db, company)
 
     # ── 5. Build and return response ──────────────────────────────────────────
     return ValuationResponse(
         startup_id=profile_row.id,
+        company_id=company.id,
         valuation_id=valuation_row.id,
         valuation_low=result["valuation_low"],
         valuation_base=result["valuation_base"],
@@ -199,6 +211,7 @@ async def get_valuation(
 
     return ValuationResponse(
         startup_id=result.startup_profile_id,
+        company_id=result.company_id,
         valuation_id=result.id,
         valuation_low=result.valuation_low,
         valuation_base=result.valuation_base,

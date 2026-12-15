@@ -1,11 +1,12 @@
-"""Registration and revocable cookie-session API."""
+"""Registration, sign-in, email verification, password reset and revocable cookie sessions."""
 
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,11 +18,23 @@ from routes.dependencies import (
     require_trusted_origin,
 )
 from core.config import settings
-from core.rate_limit import limiter
+from core.rate_limit import clear, email_key, hit, ip_limit, peek, too_many, wait_text
 from core.security import hash_session_token, new_session_tokens, password_hash
 from database.session import get_db
 from models.security import AuthSession, User
-from schemas.auth import AuthResponse, CredentialsInput, UserResponse
+from schemas.auth import (
+    AuthResponse,
+    CredentialsInput,
+    EmailInput,
+    MessageResponse,
+    PasswordResetConfirm,
+    PendingVerificationResponse,
+    TokenInput,
+    UserResponse,
+)
+from services import account_tokens
+from services.email_service import account_exists_email, password_reset_email, send_email, verification_email
+from services.session_cleanup import maybe_purge
 
 router = APIRouter()
 SESSION_MAX_AGE_SECONDS = settings.SESSION_MAX_AGE_DAYS * 24 * 60 * 60
@@ -34,19 +47,23 @@ def _set_session_cookie(response: Response, token: str) -> None:
         value=token,
         max_age=SESSION_MAX_AGE_SECONDS,
         httponly=True,
-        secure=settings.ENVIRONMENT.lower() == "production",
+        secure=settings.is_production,
         samesite="strict",
         path="/api",
     )
 
 
-async def _create_session(user: User, db: AsyncSession, response: Response) -> AuthResponse:
+async def _create_session(user: User, db: AsyncSession, response: Response, request: Request | None = None) -> AuthResponse:
     token, csrf_token = new_session_tokens()
+    now = datetime.now(timezone.utc)
     session = AuthSession(
         token_hash=hash_session_token(token),
         user_id=user.id,
         csrf_token=csrf_token,
-        expires_at=datetime.now(timezone.utc) + timedelta(seconds=SESSION_MAX_AGE_SECONDS),
+        expires_at=now + timedelta(seconds=SESSION_MAX_AGE_SECONDS),
+        created_at=now,
+        last_seen_at=now,
+        user_agent=(request.headers.get("user-agent", "")[:300] or None) if request else None,
     )
     db.add(session)
     await db.flush()
@@ -54,19 +71,63 @@ async def _create_session(user: User, db: AsyncSession, response: Response) -> A
     return AuthResponse(user=UserResponse.model_validate(user), csrf_token=csrf_token)
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/minute")
+
+RESET_REQUESTED = ("If an account exists for that address, we have sent a link to reset its password. "
+                   "Check your inbox and spam folder.")
+VERIFICATION_SENT = ("If that address needs confirming, we have sent a verification link. "
+                     "Check your inbox and spam folder.")
+REGISTERED_PENDING = ("Check your email to confirm your address, then sign in. "
+                      "The link expires in {hours} hours.")
+EMAILS_PER_ADDRESS_PER_HOUR = 3
+
+
+def _link(path: str, token: str) -> str:
+    # The token travels in the URL fragment, which browsers never send to servers,
+    # so it does not appear in hosting logs or Referer headers.
+    return f"{settings.app_base_url}{path}#token={token}"
+
+
+async def _email_allowed(db: AsyncSession, scope: str, email: str) -> bool:
+    """At most a few emails per address per hour, whoever asks (stops inbox flooding)."""
+    result = await hit(db, f"{scope}:email:{email_key(email)}", EMAILS_PER_ADDRESS_PER_HOUR, 3600)
+    return not result.exceeded
+
+
+async def _queue_verification(db: AsyncSession, user: User, tasks: BackgroundTasks) -> None:
+    hours = settings.EMAIL_VERIFICATION_TOKEN_HOURS
+    raw = await account_tokens.issue(db, user, account_tokens.VERIFY_EMAIL, timedelta(hours=hours))
+    tasks.add_task(send_email, verification_email(user.email, _link("/verify-email", raw), hours))
+
+
+@router.post(
+    "/register",
+    response_model=AuthResponse | PendingVerificationResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[ip_limit("register", 5)],
+)
 async def register(
     request: Request,
     payload: CredentialsInput,
     response: Response,
+    tasks: BackgroundTasks,
     _: Annotated[None, Depends(require_trusted_origin)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthResponse:
+) -> AuthResponse | JSONResponse:
     email = str(payload.email).strip().lower()
-    existing = await db.scalar(select(User.id).where(User.email == email))
+    required = settings.email_verification_required
+    pending = PendingVerificationResponse(
+        message=REGISTERED_PENDING.format(hours=settings.EMAIL_VERIFICATION_TOKEN_HOURS))
+    existing = await db.scalar(select(User).where(User.email == email))
     if existing is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+        if not required:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+        # Same answer as a new registration, so the form cannot be used to discover accounts.
+        # The owner gets a notice instead (rate-limited per address).
+        if await _email_allowed(db, "register-notice", email):
+            tasks.add_task(send_email, account_exists_email(email, f"{settings.app_base_url}/login",
+                                                            f"{settings.app_base_url}/forgot-password"))
+        await run_in_threadpool(password_hash.hash, payload.password)  # similar timing to a real registration
+        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
     hashed = await run_in_threadpool(password_hash.hash, payload.password)
     user = User(email=email, password_hash=hashed)
     db.add(user)
@@ -74,12 +135,16 @@ async def register(
         await db.flush()
     except IntegrityError as exc:
         await db.rollback()
+        if required:
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
-    return await _create_session(user, db, response)
+    await _queue_verification(db, user, tasks)
+    if required:
+        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
+    return await _create_session(user, db, response, request)
 
 
-@router.post("/login", response_model=AuthResponse)
-@limiter.limit("5/minute")
+@router.post("/login", response_model=AuthResponse, dependencies=[ip_limit("login", 5)])
 async def login(
     request: Request,
     payload: CredentialsInput,
@@ -88,12 +153,116 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> AuthResponse:
     email = str(payload.email).strip().lower()
+    # Per-account throttle: counts failed sign-ins for this address from every IP,
+    # whether or not an account exists, so it reveals nothing about which addresses are registered.
+    fail_key = f"login-fail:email:{email_key(email)}"
+    window = settings.LOGIN_FAILURE_WINDOW_MINUTES * 60
+    failures, retry_after = await peek(db, fail_key, window)
+    if settings.RATE_LIMIT_ENABLED and failures >= settings.LOGIN_FAILURES_PER_ACCOUNT:
+        raise too_many("Too many failed sign-in attempts for this account. "
+                       f"Try again in {wait_text(retry_after)}, or reset your password.", retry_after)
     user = await db.scalar(select(User).where(User.email == email))
     stored_hash = user.password_hash if user else DUMMY_PASSWORD_HASH
     valid = await run_in_threadpool(password_hash.verify, payload.password, stored_hash)
     if user is None or not valid:
+        if settings.RATE_LIMIT_ENABLED:
+            await hit(db, fail_key, settings.LOGIN_FAILURES_PER_ACCOUNT, window)
+            await db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email or password is incorrect.")
-    return await _create_session(user, db, response)
+    await clear(db, fail_key)
+    if settings.email_verification_required and user.email_verified_at is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail={
+            "code": "email_not_verified",
+            "message": "Confirm your email address before signing in. We can send you a new link.",
+        })
+    await maybe_purge(db)
+    return await _create_session(user, db, response, request)
+
+
+@router.post("/verify-email/confirm", response_model=MessageResponse, dependencies=[ip_limit("verify-confirm", 10)])
+async def confirm_email(
+    payload: TokenInput,
+    _: Annotated[None, Depends(require_trusted_origin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MessageResponse:
+    user = await account_tokens.consume(db, payload.token, account_tokens.VERIFY_EMAIL)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="This verification link is invalid, already used or expired. Request a new one.")
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(timezone.utc)
+    await account_tokens.retire_all(db, user.id, account_tokens.VERIFY_EMAIL)
+    await db.flush()
+    return MessageResponse(message="Your email address is confirmed. You can sign in.")
+
+
+@router.post("/verify-email/resend", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[ip_limit("verify-resend", 5)])
+async def resend_verification(
+    payload: EmailInput,
+    tasks: BackgroundTasks,
+    _: Annotated[None, Depends(require_trusted_origin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MessageResponse:
+    email = str(payload.email).strip().lower()
+    if await _email_allowed(db, "verify-resend", email):
+        user = await db.scalar(select(User).where(User.email == email))
+        if user is not None and user.email_verified_at is None:
+            await _queue_verification(db, user, tasks)
+    return MessageResponse(message=VERIFICATION_SENT)
+
+
+@router.post("/password-reset/request", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[ip_limit("reset-request", 5)])
+async def request_password_reset(
+    payload: EmailInput,
+    tasks: BackgroundTasks,
+    _: Annotated[None, Depends(require_trusted_origin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MessageResponse:
+    email = str(payload.email).strip().lower()
+    # The same answer whether or not the account exists; the email is sent after the response.
+    if await _email_allowed(db, "reset-request", email):
+        user = await db.scalar(select(User).where(User.email == email))
+        if user is not None:
+            minutes = settings.PASSWORD_RESET_TOKEN_MINUTES
+            raw = await account_tokens.issue(db, user, account_tokens.PASSWORD_RESET, timedelta(minutes=minutes))
+            tasks.add_task(send_email, password_reset_email(email, _link("/reset-password", raw), minutes))
+    return MessageResponse(message=RESET_REQUESTED)
+
+
+@router.post("/password-reset/confirm", response_model=MessageResponse, dependencies=[ip_limit("reset-confirm", 10)])
+async def confirm_password_reset(
+    payload: PasswordResetConfirm,
+    _: Annotated[None, Depends(require_trusted_origin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MessageResponse:
+    user = await account_tokens.consume(db, payload.token, account_tokens.PASSWORD_RESET)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="This reset link is invalid, already used or expired. Request a new one.")
+    user.password_hash = await run_in_threadpool(password_hash.hash, payload.password)
+    # Using the link proves control of the inbox, which also confirms the address.
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(timezone.utc)
+    await account_tokens.retire_all(db, user.id, account_tokens.PASSWORD_RESET)
+    await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))   # sign out every device
+    await clear(db, f"login-fail:email:{email_key(user.email)}")
+    await db.flush()
+    return MessageResponse(message="Your password has been reset and every device was signed out. Sign in with the new password.")
+
+
+@router.get("/session", summary="Session status without a 401 for signed-out visitors")
+async def session_status(request: Request, db: Annotated[AsyncSession, Depends(get_db)]) -> dict:
+    """Lets the app check sign-in state on every page load without logging
+    browser console errors for anonymous visitors."""
+    from routes.dependencies import get_current_session, get_current_user
+    try:
+        session = await get_current_session(request, db)
+        user = await get_current_user(session, db)
+    except HTTPException:
+        return {"authenticated": False}
+    return {"authenticated": True, **AuthResponse(user=UserResponse.model_validate(user), csrf_token=session.csrf_token).model_dump(mode="json")}
 
 
 @router.get("/me", response_model=AuthResponse)
@@ -114,6 +283,6 @@ async def logout(
 ) -> Response:
     await db.delete(session)
     response.delete_cookie(SESSION_COOKIE, path="/api", httponly=True, samesite="strict",
-                           secure=settings.ENVIRONMENT.lower() == "production")
+                           secure=settings.is_production)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response

@@ -40,8 +40,9 @@ export function ToolField({
   step = 'any',
   suffix,
   required = true,
+  id: explicitId,
 }) {
-  const id = `tool-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+  const id = explicitId || `tool-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
   return (
     <div className="workspace-tool-field">
       <label htmlFor={id}>{label}{required && <span aria-hidden="true"> *</span>}</label>
@@ -83,18 +84,8 @@ export function ToolNotice({ children, tone = 'info' }) {
   return <p className={`workspace-tool-notice workspace-tool-notice--${tone}`}>{children}</p>
 }
 
-export function formatInr(value) {
-  return formatCurrency(value, 'INR')
-}
-
-export function formatCurrency(value, currency = 'INR') {
-  const locale = currency === 'INR' ? 'en-IN' : currency === 'GBP' || currency === 'EUR' ? 'en-GB' : 'en-US'
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value)
-}
+// Money formatting lives in services/currency.js (shared with Insights and the simulator).
+export { formatCurrency, formatInr } from '@/services/currency'
 
 export function formatPercent(value) {
   return `${Number(value).toFixed(2).replace(/\.?0+$/, '')}%`
