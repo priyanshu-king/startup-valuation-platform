@@ -5,6 +5,7 @@ Reads all settings from environment variables / .env file.
 Uses pydantic-settings for typed, validated configuration.
 """
 
+import re
 from functools import lru_cache
 from typing import List
 from urllib.parse import urlsplit
@@ -12,6 +13,9 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
+# One bare address: no display name, list separators, angle brackets or whitespace.
+_SINGLE_ADDRESS = re.compile(r"[^@\s,;<>\"']+@[^@\s,;<>\"']+\.[^@\s,;<>\"'.]+")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -78,6 +82,12 @@ class Settings(BaseSettings):
     EMAIL_VERIFICATION_REQUIRED: bool | None = None
     PASSWORD_RESET_TOKEN_MINUTES: int = 30
     EMAIL_VERIFICATION_TOKEN_HOURS: int = 24
+    # Admin notices: one email to this address when an account is created and one when its
+    # address is verified. Empty (the default) switches them off. The notices carry the user's
+    # ID, email, name, registration time and verification status — never passwords, hashes,
+    # tokens or session data. Each kind is capped per hour; extra notices are skipped and logged.
+    ADMIN_NOTIFICATION_EMAIL: str = ""
+    ADMIN_NOTIFICATIONS_PER_HOUR: int = 20
 
     # ── Rate limiting and client IP (Phase 4A) ─────────────
     RATE_LIMIT_ENABLED: bool = True
@@ -130,6 +140,11 @@ class Settings(BaseSettings):
             raise ValueError("PASSWORD_RESET_TOKEN_MINUTES must be between 30 and 60.")
         if not 1 <= self.EMAIL_VERIFICATION_TOKEN_HOURS <= 72:
             raise ValueError("EMAIL_VERIFICATION_TOKEN_HOURS must be between 1 and 72.")
+        admin = self.ADMIN_NOTIFICATION_EMAIL.strip()
+        if admin and not _SINGLE_ADDRESS.fullmatch(admin):
+            raise ValueError("ADMIN_NOTIFICATION_EMAIL must be one plain email address, e.g. admin@example.com.")
+        if not 1 <= self.ADMIN_NOTIFICATIONS_PER_HOUR <= 200:
+            raise ValueError("ADMIN_NOTIFICATIONS_PER_HOUR must be between 1 and 200.")
         if self.EMAIL_PROVIDER.lower() not in {"log", "resend", "disabled", "memory"}:
             raise ValueError("EMAIL_PROVIDER must be one of: log, resend, disabled, memory.")
         if not 0 <= self.TRUSTED_PROXY_COUNT <= 5:

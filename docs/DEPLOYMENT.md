@@ -27,8 +27,10 @@ Backend (set in the host's environment settings — never commit them):
 | `SESSION_MAX_AGE_DAYS` | No | `14` | 1–30. |
 | `EMAIL_PROVIDER` | Yes | `resend` | Production refuses anything else. Development default `log` writes the link to the API log and sends nothing. |
 | `RESEND_API_KEY` | Yes (secret) | `re_…` | Resend API key. Host environment settings only; never in the repository or the frontend. Never logged. |
-| `EMAIL_FROM` | Yes | `Startup Valuation <no-reply@yourdomain.com>` | A sender on a domain verified in Resend. |
+| `EMAIL_FROM` | Yes | `Startup Valuation <no-reply@mail.thestartupvaluation.com>` | A sender on a domain verified in Resend (production: the `mail.thestartupvaluation.com` subdomain). |
 | `EMAIL_REPLY_TO` | No | `support@yourdomain.com` | |
+| `ADMIN_NOTIFICATION_EMAIL` | No | `admin@example.com` | One plain address. When set, it receives a notice for each new registration and each verified email address: user ID, name, email, registration time and verification status — never passwords, hashes, tokens, links or session data. Empty switches the notices off. |
+| `ADMIN_NOTIFICATIONS_PER_HOUR` | No | `20` | 1–200. Cap per notice kind (registration, verification). Extra notices are skipped and logged with the user ID only; users are never affected. |
 | `APP_BASE_URL` | Yes | `https://your-app.vercel.app` | Public HTTPS address of the web app; verification and reset links point here. |
 | `CLIENT_IP_HEADER` | Yes (or `TRUSTED_PROXY_COUNT`) | `x-forwarded-for` on Vercel | Header the hosting proxy sets to the visitor's IP. Vercel overwrites `X-Forwarded-For`, so it cannot be spoofed there. |
 | `TRUSTED_PROXY_COUNT` | Alternative | `1` | For hosts whose proxies append to `X-Forwarded-For`: the IP is read that many entries from the right. |
@@ -375,8 +377,11 @@ use a log drain if you need longer retention.
    add a DMARC record too). Resend's shared test domain can only send to your own
    Resend address, so it is not usable for real users.
 2. Create an API key with **Sending access** only, restricted to that domain.
-3. Set `RESEND_API_KEY`, `EMAIL_FROM` (`Startup Valuation <no-reply@yourdomain>`),
-   `APP_BASE_URL` (the public HTTPS site) in Vercel.
+3. Set `RESEND_API_KEY`, `EMAIL_FROM` (`Startup Valuation <no-reply@mail.thestartupvaluation.com>`),
+   `APP_BASE_URL` (the public HTTPS site) on the API host.
+4. Optional admin notices: set `ADMIN_NOTIFICATION_EMAIL` (production:
+   `admin@example.com`). Registration notices are sent after the response, so a
+   Resend failure or outage never affects sign-up; it is logged by error type only.
 
 ### Vercel configuration review
 

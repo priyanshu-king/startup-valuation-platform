@@ -38,9 +38,11 @@ def _never_touch_configured_databases(monkeypatch):
     monkeypatch.setattr(settings, "MIGRATION_DATABASE_URL", SecretStr(""))
     monkeypatch.setattr(settings, "SENTRY_DSN", SecretStr(""))
     monkeypatch.setattr(settings, "RESEND_API_KEY", SecretStr(""))
+    monkeypatch.setattr(settings, "ADMIN_NOTIFICATION_EMAIL", "")   # never email a real admin inbox from tests
     if settings.EMAIL_PROVIDER.lower() == "resend":
         monkeypatch.setattr(settings, "EMAIL_PROVIDER", "memory")
-    for name in ("MIGRATION_DATABASE_URL", "RESTORE_DATABASE_URL", "STAGING_TEST_DATABASE_URL", "SENTRY_DSN", "RESEND_API_KEY"):
+    for name in ("MIGRATION_DATABASE_URL", "RESTORE_DATABASE_URL", "STAGING_TEST_DATABASE_URL", "SENTRY_DSN", "RESEND_API_KEY",
+                 "ADMIN_NOTIFICATION_EMAIL"):
         monkeypatch.delenv(name, raising=False)
 _counter = itertools.count(1)
 

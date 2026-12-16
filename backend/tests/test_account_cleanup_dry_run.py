@@ -46,8 +46,8 @@ def digest(path: str) -> str:
 def run(path: str, email: str, tmp_path) -> tuple[str, dict]:
     out_json = tmp_path / "report.json"
     result = subprocess.run([sys.executable, SCRIPT, "--email", email, "--database-url", f"sqlite:///{path}",
-                             "--json", str(out_json)], capture_output=True, text=True, check=True)
-    return result.stdout, json.loads(out_json.read_text())
+                             "--json", str(out_json)], capture_output=True, text=True, encoding="utf-8", check=True)
+    return result.stdout, json.loads(out_json.read_text(encoding="utf-8"))
 
 
 def test_lists_only_that_account_and_changes_nothing(tmp_path):

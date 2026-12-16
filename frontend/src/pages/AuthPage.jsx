@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { authApi } from '@/services/api'
+import { authPayload, NAME_MAX_LENGTH } from '@/services/authPayload'
 
 export default function AuthPage() {
   const [register, setRegister] = useState(false)
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -25,11 +27,12 @@ export default function AuthPage() {
     setNotice('')
     setUnverified(false)
     try {
-      const result = await login({ email: email.trim().toLowerCase(), password }, register)
+      const result = await login(authPayload({ email, password, name }, register), register)
       if (result?.pending) {
         setNotice(result.message)
         setRegister(false)
         setPassword('')
+        setName('')
         return
       }
       const returnTo = location.state?.from?.pathname || '/app/overview'
@@ -71,6 +74,12 @@ export default function AuthPage() {
           </p>
         )}
         <form onSubmit={submit}>
+          {register && (
+            <>
+              <label htmlFor="auth-name">Name <span className="auth-optional">(optional)</span></label>
+              <input id="auth-name" type="text" autoComplete="name" maxLength={NAME_MAX_LENGTH} placeholder="Your name" value={name} onChange={(event) => setName(event.target.value)} />
+            </>
+          )}
           <label htmlFor="auth-email">Email address</label>
           <input id="auth-email" type="email" autoComplete="email" required maxLength={320} placeholder="name@company.com" value={email} onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="auth-password">Password</label>

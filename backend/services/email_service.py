@@ -1,4 +1,5 @@
-"""Transactional email (Phase 4A): verification and password-reset messages.
+"""Transactional email (Phase 4A): verification and password-reset messages, plus
+admin notices for new registrations and verified addresses.
 
 Providers (``EMAIL_PROVIDER``):
 * ``resend``   – sends through the Resend HTTP API with ``RESEND_API_KEY``.
@@ -18,6 +19,7 @@ import html
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import httpx
 
@@ -147,3 +149,95 @@ def account_exists_email(to: str, sign_in_link: str, reset_link_page: str) -> Em
         text="\n\n".join([*lines, f"Sign in: {sign_in_link}", f"Reset password: {reset_link_page}", footer]),
         html=_layout("You already have an account", lines, ("Sign in", sign_in_link), footer),
     )
+
+
+# ─── Admin notices ──────────────────────────────────────────────────────────
+# Sent to ADMIN_NOTIFICATION_EMAIL. They describe an account (ID, email, name, times,
+# verification status) and nothing else: no passwords, hashes, tokens, links or session data.
+# Subjects carry only the user ID, so the development "log" provider never writes an address.
+
+ADMIN_REGISTRATION = "admin_registration"
+ADMIN_EMAIL_VERIFIED = "admin_email_verified"
+
+
+def _utc(moment: datetime | None) -> str:
+    if moment is None:
+        return "unknown"
+    if moment.tzinfo is None:            # SQLite returns naive datetimes; they are stored in UTC
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def _details(rows: list[tuple[str, str]]) -> tuple[str, str]:
+    text = "\n".join(f"{label}: {value}" for label, value in rows)
+    cells = "".join(
+        '<tr><td style="padding:6px 12px 6px 0;color:#555;vertical-align:top;white-space:nowrap">'
+        f'{html.escape(label)}</td><td style="padding:6px 0;word-break:break-all">{html.escape(value)}</td></tr>'
+        for label, value in rows
+    )
+    return text, f'<table style="border-collapse:collapse;font-size:14px;margin:0 0 14px">{cells}</table>'
+
+
+def _admin_message(to: str, kind: str, subject: str, title: str, intro: str,
+                   rows: list[tuple[str, str]]) -> EmailMessage:
+    footer = (f"Automatic notice from Startup Valuation ({settings.ENVIRONMENT}). "
+              "It never contains passwords or sign-in links.")
+    text_rows, table = _details(rows)
+    body = (
+        '<div style="font-family:Inter,Segoe UI,Arial,sans-serif;color:#1f1f29;max-width:560px;margin:0 auto;'
+        'padding:24px">'
+        '<p style="margin:0 0 18px;font-weight:700;font-size:16px">Startup <span style="color:#7c3aed">Valuation</span></p>'
+        f'<h1 style="font-size:20px;margin:0 0 14px">{html.escape(title)}</h1>'
+        f'<p style="margin:0 0 14px;line-height:1.55">{html.escape(intro)}</p>'
+        f'{table}<p style="margin:22px 0 0;font-size:12px;color:#666">{html.escape(footer)}</p></div>'
+    )
+    return EmailMessage(to=to, kind=kind, subject=subject, text="\n\n".join([intro, text_rows, footer]), html=body)
+
+
+def admin_registration_email(to: str, *, user_id: int, email: str, name: str | None,
+                             registered_at: datetime | None, verified: bool,
+                             verification_required: bool) -> EmailMessage:
+    status = "Verified" if verified else "Not verified yet (confirmation email sent)"
+    return _admin_message(
+        to, ADMIN_REGISTRATION,
+        subject=f"New registration on Startup Valuation (user #{user_id})",
+        title="New account registered",
+        intro="A new account was created on Startup Valuation.",
+        rows=[
+            ("User ID", str(user_id)),
+            ("Name", name or "Not provided"),
+            ("Email", email),
+            ("Registered", _utc(registered_at)),
+            ("Verification status", status),
+            ("Verification required to sign in", "Yes" if verification_required else "No"),
+        ],
+    )
+
+
+def admin_verified_email(to: str, *, user_id: int, email: str, name: str | None,
+                         registered_at: datetime | None, verified_at: datetime | None,
+                         method: str) -> EmailMessage:
+    return _admin_message(
+        to, ADMIN_EMAIL_VERIFIED,
+        subject=f"Email verified on Startup Valuation (user #{user_id})",
+        title="Email address verified",
+        intro="An account's email address was confirmed.",
+        rows=[
+            ("User ID", str(user_id)),
+            ("Name", name or "Not provided"),
+            ("Email", email),
+            ("Registered", _utc(registered_at)),
+            ("Verified", _utc(verified_at)),
+            ("Verification status", f"Verified ({method})"),
+        ],
+    )
+
+
+async def notify_admin(message: EmailMessage) -> bool:
+    """Send an admin notice from a background task. Never raises: a failed notice must not
+    affect the user, and only the error type is logged (never the message, key or address)."""
+    try:
+        return await send_email(message)
+    except Exception as exc:  # noqa: BLE001 - last line of defence for a background task
+        logger.error("Admin notice not sent: %s failed (%s).", message.kind, type(exc).__name__)
+        return False

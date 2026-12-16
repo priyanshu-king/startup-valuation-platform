@@ -7,7 +7,9 @@ same numbers, and API tests for startup links, moving, duplicating and PDFs.
 
 import io
 import json
+import math
 import os
+import sys
 
 import pytest
 from pypdf import PdfReader
@@ -42,6 +44,27 @@ def approx(a, b, tol=1e-6):
 
 # ─── Plans saved before Stage 4 ─────────────────────────────────────────────
 
+# Windows-only allowance for two frozen cases. The projection compounds growth with
+# (1 + growth) ** month, which Python hands to the operating system's C pow(). For two inputs,
+# 1.0806 ** 5 (case 12) and 1.0926 ** 4 (case 17), the exact result lies almost halfway between
+# two doubles: Windows rounds it correctly, while Linux (glibc), where these fixtures were
+# generated and where CI and production run, is 0.50 ULP off. That one-bit difference carries
+# into closingCash and case 12's endingCash by at most 2 ULP (about 4e-16 relative).
+# Linux keeps exact comparison everywhere; on Windows only these two fields of these two cases
+# may differ by up to 2 ULP. Any real formula change moves results by far more than that.
+WINDOWS_POW_CASES = {12, 17}
+WINDOWS_POW_FIELDS = {"closingCash", "endingCash"}
+WINDOWS_POW_MAX_ULP = 2
+
+
+def windows_pow_allowance(index: int, field: str) -> bool:
+    return sys.platform == "win32" and index in WINDOWS_POW_CASES and field in WINDOWS_POW_FIELDS
+
+
+def within_ulp(got: float, expected: float, max_ulp: int = WINDOWS_POW_MAX_ULP) -> bool:
+    return abs(got - expected) <= max_ulp * math.ulp(expected)
+
+
 @pytest.mark.parametrize("index", range(len(LEGACY)))
 def test_plans_saved_before_stage4_give_identical_numbers(index):
     case = LEGACY[index]
@@ -50,9 +73,18 @@ def test_plans_saved_before_stage4_give_identical_numbers(index):
     for name, expected in case["expected"].items():
         got = result["scenarios"][name]
         assert got["revenueGrowthPercent"] == expected["revenueGrowthPercent"]
-        assert [m["closingCash"] for m in got["projection"]] == expected["closingCash"]   # exact, not approximate
+        closing = [m["closingCash"] for m in got["projection"]]
+        if windows_pow_allowance(index, "closingCash"):
+            assert len(closing) == len(expected["closingCash"])
+            for month, (value, saved) in enumerate(zip(closing, expected["closingCash"])):
+                assert within_ulp(value, saved), (name, month, value, saved)
+        else:
+            assert closing == expected["closingCash"]   # exact, not approximate
         for key, value in expected["summary"].items():
-            assert got["summary"][key] == value, (name, key)
+            if windows_pow_allowance(index, key):
+                assert within_ulp(got["summary"][key], value), (name, key, got["summary"][key], value)
+            else:
+                assert got["summary"][key] == value, (name, key)
 
 
 # ─── Cash runway ────────────────────────────────────────────────────────────

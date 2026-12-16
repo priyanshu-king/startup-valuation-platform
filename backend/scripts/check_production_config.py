@@ -106,6 +106,13 @@ def checks(env: dict[str, str], environment: str) -> list[tuple[str, str, str]]:
     if sender and ("resend.dev" in sender):
         add(("fail" if environment == "production" else "warn", "EMAIL_FROM",
              "uses Resend's test domain: it can only send to your own Resend account address"))
+    admin = env.get("ADMIN_NOTIFICATION_EMAIL", "").strip()
+    if admin:
+        add(("ok", "ADMIN_NOTIFICATION_EMAIL", "set: registration and verification notices are on"))
+    else:
+        add(("warn", "ADMIN_NOTIFICATION_EMAIL", "empty: no admin notices for new registrations"))
+    if sender and environment == "production" and "@mail.thestartupvaluation.com" not in sender:
+        add(("warn", "EMAIL_FROM", "is not on mail.thestartupvaluation.com, the domain verified in Resend"))
     for key in sorted(SECRET_KEYS & env.keys()):
         add(("ok", key, "set (value not shown)") if env[key] else ("warn", key, "empty"))
     if s is not None and s.DEBUG:

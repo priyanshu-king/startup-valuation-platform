@@ -18,7 +18,7 @@ from tests.test_insights import BURN, LEGACY
 from tests.test_pdf_reports import pdf_text
 from tests.test_planning import startup
 
-CASES = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "currency_cases.json")))["cases"]
+CASES = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "currency_cases.json"), encoding="utf-8"))["cases"]
 INDIAN = re.compile(r"₹\d{1,2}(,\d{2})*,\d{3}\b")
 
 

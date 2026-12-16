@@ -1,5 +1,6 @@
 """Registration, sign-in, email verification, password reset and revocable cookie sessions."""
 
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
@@ -29,14 +30,24 @@ from schemas.auth import (
     MessageResponse,
     PasswordResetConfirm,
     PendingVerificationResponse,
+    RegisterInput,
     TokenInput,
     UserResponse,
 )
 from services import account_tokens
-from services.email_service import account_exists_email, password_reset_email, send_email, verification_email
+from services.email_service import (
+    account_exists_email,
+    admin_registration_email,
+    admin_verified_email,
+    notify_admin,
+    password_reset_email,
+    send_email,
+    verification_email,
+)
 from services.session_cleanup import maybe_purge
 
 router = APIRouter()
+logger = logging.getLogger("startup_valuation.auth")
 SESSION_MAX_AGE_SECONDS = settings.SESSION_MAX_AGE_DAYS * 24 * 60 * 60
 DUMMY_PASSWORD_HASH = password_hash.hash("credential-timing-only-not-a-real-account")
 
@@ -99,6 +110,29 @@ async def _queue_verification(db: AsyncSession, user: User, tasks: BackgroundTas
     tasks.add_task(send_email, verification_email(user.email, _link("/verify-email", raw), hours))
 
 
+async def _queue_admin_notice(db: AsyncSession, tasks: BackgroundTasks, scope: str, user: User, build) -> None:
+    """Queue one admin notice, at most ADMIN_NOTIFICATIONS_PER_HOUR per kind.
+
+    Off when ADMIN_NOTIFICATION_EMAIL is empty. The cap uses the shared rate-limit table, so it
+    holds across processes; extra notices are skipped and logged with the user ID only.
+    The notice is sent after the response, and a failure there cannot affect the user.
+    """
+    to = settings.ADMIN_NOTIFICATION_EMAIL.strip()
+    if not to:
+        return
+    limit = settings.ADMIN_NOTIFICATIONS_PER_HOUR
+    if (await hit(db, f"admin-notice:{scope}", limit, 3600)).exceeded:
+        logger.warning("Admin %s notice skipped for user %s: limit of %s per hour reached.", scope, user.id, limit)
+        return
+    tasks.add_task(notify_admin, build(to))
+
+
+async def _notify_verified(db: AsyncSession, tasks: BackgroundTasks, user: User, method: str) -> None:
+    await _queue_admin_notice(db, tasks, "verified", user, lambda to: admin_verified_email(
+        to, user_id=user.id, email=user.email, name=user.display_name, registered_at=user.created_at,
+        verified_at=user.email_verified_at, method=method))
+
+
 @router.post(
     "/register",
     response_model=AuthResponse | PendingVerificationResponse,
@@ -107,7 +141,7 @@ async def _queue_verification(db: AsyncSession, user: User, tasks: BackgroundTas
 )
 async def register(
     request: Request,
-    payload: CredentialsInput,
+    payload: RegisterInput,
     response: Response,
     tasks: BackgroundTasks,
     _: Annotated[None, Depends(require_trusted_origin)],
@@ -129,7 +163,7 @@ async def register(
         await run_in_threadpool(password_hash.hash, payload.password)  # similar timing to a real registration
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
     hashed = await run_in_threadpool(password_hash.hash, payload.password)
-    user = User(email=email, password_hash=hashed)
+    user = User(email=email, password_hash=hashed, display_name=payload.display_name)
     db.add(user)
     try:
         await db.flush()
@@ -139,6 +173,10 @@ async def register(
             return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
     await _queue_verification(db, user, tasks)
+    await db.refresh(user, attribute_names=["created_at"])   # set by the database
+    await _queue_admin_notice(db, tasks, "registration", user, lambda to: admin_registration_email(
+        to, user_id=user.id, email=user.email, name=user.display_name, registered_at=user.created_at,
+        verified=user.email_verified_at is not None, verification_required=required))
     if required:
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
     return await _create_session(user, db, response, request)
@@ -182,6 +220,7 @@ async def login(
 @router.post("/verify-email/confirm", response_model=MessageResponse, dependencies=[ip_limit("verify-confirm", 10)])
 async def confirm_email(
     payload: TokenInput,
+    tasks: BackgroundTasks,
     _: Annotated[None, Depends(require_trusted_origin)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MessageResponse:
@@ -189,10 +228,13 @@ async def confirm_email(
     if user is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="This verification link is invalid, already used or expired. Request a new one.")
-    if user.email_verified_at is None:
+    newly_verified = user.email_verified_at is None
+    if newly_verified:
         user.email_verified_at = datetime.now(timezone.utc)
     await account_tokens.retire_all(db, user.id, account_tokens.VERIFY_EMAIL)
     await db.flush()
+    if newly_verified:
+        await _notify_verified(db, tasks, user, "confirmation link")
     return MessageResponse(message="Your email address is confirmed. You can sign in.")
 
 
@@ -234,6 +276,7 @@ async def request_password_reset(
 @router.post("/password-reset/confirm", response_model=MessageResponse, dependencies=[ip_limit("reset-confirm", 10)])
 async def confirm_password_reset(
     payload: PasswordResetConfirm,
+    tasks: BackgroundTasks,
     _: Annotated[None, Depends(require_trusted_origin)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MessageResponse:
@@ -243,12 +286,15 @@ async def confirm_password_reset(
                             detail="This reset link is invalid, already used or expired. Request a new one.")
     user.password_hash = await run_in_threadpool(password_hash.hash, payload.password)
     # Using the link proves control of the inbox, which also confirms the address.
-    if user.email_verified_at is None:
+    newly_verified = user.email_verified_at is None
+    if newly_verified:
         user.email_verified_at = datetime.now(timezone.utc)
     await account_tokens.retire_all(db, user.id, account_tokens.PASSWORD_RESET)
     await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))   # sign out every device
     await clear(db, f"login-fail:email:{email_key(user.email)}")
     await db.flush()
+    if newly_verified:
+        await _notify_verified(db, tasks, user, "password reset link")
     return MessageResponse(message="Your password has been reset and every device was signed out. Sign in with the new password.")
 
 

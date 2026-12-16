@@ -109,7 +109,7 @@ flowchart LR
 | Layer | Technology |
 | --- | --- |
 | Frontend | React 18, Vite, Tailwind CSS, React Router, React Hook Form + Zod, Recharts, Framer Motion, Three.js |
-| Backend | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, database-backed rate limiting, Resend email (verification and password reset), ReportLab PDFs |
+| Backend | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, database-backed rate limiting, Resend email (verification, password reset and optional admin notices for new registrations), ReportLab PDFs |
 | Security | Argon2 hashing, revocable DB-backed sessions, CSRF protection |
 | Delivery | GitHub Actions CI for backend tests, frontend tests and build |
 

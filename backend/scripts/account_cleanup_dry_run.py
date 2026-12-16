@@ -138,6 +138,12 @@ def main() -> None:
     parser.add_argument("--database-url", default=None, help="Defaults to the app's DATABASE_URL.")
     parser.add_argument("--json", default=None, help="Also write the report to this JSON file.")
     args = parser.parse_args()
+    # The report contains non-ASCII characters (dashes, box lines, names). On Windows, output
+    # redirected to a file or pipe defaults to the ANSI code page and printing would fail, so
+    # always write UTF-8. Changes nothing else about the report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     report = dry_run(args.database_url or configured_url(), args.email)
     print_report(report)
     if args.json:
