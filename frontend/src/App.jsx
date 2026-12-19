@@ -70,7 +70,9 @@ export default function App() {
       <AuthProvider>
       <Routes>
         <Route path="/"          element={<LandingPage />}   />
-        <Route path="/login" element={<AuthPage />} />
+        <Route path="/login" element={<AuthPage initialMode="login" />} />
+        <Route path="/signup" element={<AuthPage initialMode="register" />} />
+        <Route path="/register" element={<Navigate to="/signup" replace />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />

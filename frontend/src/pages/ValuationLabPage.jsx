@@ -56,12 +56,12 @@ function Tornado({ result }) {
         <ResponsiveContainer width="100%" height={Math.max(180, data.length * 48)}>
           <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
             <CartesianGrid stroke="rgba(255,255,255,0.07)" strokeDasharray="3 3" />
-            <XAxis type="number" tick={AXIS} stroke="#2a2a3a" tickFormatter={(v) => `${v.toFixed(1)} Cr`} />
-            <YAxis type="category" dataKey="driver" tick={AXIS} stroke="#2a2a3a" width={150} />
+            <XAxis type="number" tick={AXIS} stroke="#152248" tickFormatter={(v) => `${v.toFixed(1)} Cr`} />
+            <YAxis type="category" dataKey="driver" tick={AXIS} stroke="#152248" width={150} />
             <Tooltip contentStyle={TOOLTIP} formatter={(v, name) => [v == null ? 'Not computable' : `${formatSigned(v.toFixed(2))} Cr`, name]} />
             <Legend />
-            <ReferenceLine x={0} stroke="#8b5cf6" />
-            <Bar dataKey="downside" name="Unfavourable step" fill="#e879f9" />
+            <ReferenceLine x={0} stroke="#3b82f6" />
+            <Bar dataKey="downside" name="Unfavourable step" fill="#fb7185" />
             <Bar dataKey="upside" name="Favourable step" fill="#22d3ee" />
           </BarChart>
         </ResponsiveContainer>

@@ -64,8 +64,8 @@ function ScoreRing({ score, label }) {
           />
           <defs>
             <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#8b5cf6" />
-              <stop offset="100%" stopColor="#3b82f6" />
+              <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#1d5cff" />
             </linearGradient>
           </defs>
         </svg>
@@ -237,22 +237,22 @@ export default function ValuationResults({ result, onReset }) {
               <PolarGrid stroke="rgba(255,255,255,0.08)" />
               <PolarAngleAxis
                 dataKey="subject"
-                tick={{ fill: '#9997ae', fontSize: 11 }}
+                tick={{ fill: '#8193b5', fontSize: 11 }}
               />
               <Radar
                 name="Score"
                 dataKey="A"
-                stroke="#8b5cf6"
-                fill="#8b5cf6"
-                fillOpacity={0.25}
+                stroke="#3b82f6"
+                fill="#2563eb"
+                fillOpacity={0.28}
                 strokeWidth={2}
               />
               <Tooltip
                 contentStyle={{
-                  background: '#14141c',
-                  border: '1px solid #2a2a3a',
+                  background: '#070d20',
+                  border: '1px solid #152248',
                   borderRadius: 12,
-                  color: '#ecebf5',
+                  color: '#f8fafc',
                   fontSize: 12,
                 }}
               />

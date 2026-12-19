@@ -263,11 +263,11 @@ export default function StartupsPage() {
                     <ResponsiveContainer width="100%" height={260}>
                       <ComposedChart data={series} margin={{ top: 10, right: 10, bottom: 0, left: -8 }}>
                         <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#8e8ca6', fontSize: 12 }} />
-                        <YAxis tickLine={false} axisLine={false} tick={{ fill: '#8e8ca6', fontSize: 12 }} width={44} />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#7c8db0', fontSize: 12 }} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fill: '#7c8db0', fontSize: 12 }} width={44} />
                         <Tooltip content={<HistoryTooltip />} />
-                        <Area dataKey="band" stroke="none" fill="rgba(139,92,246,0.18)" dot={false} activeDot={false} isAnimationActive={false} />
-                        <Line dataKey="base" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 4, fill: '#8b5cf6' }} activeDot={{ r: 6 }} />
+                        <Area dataKey="band" stroke="none" fill="rgba(37,99,235,0.22)" dot={false} activeDot={false} isAnimationActive={false} />
+                        <Line dataKey="base" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6' }} activeDot={{ r: 6 }} />
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>

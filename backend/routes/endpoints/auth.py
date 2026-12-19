@@ -25,8 +25,8 @@ from database.session import get_db
 from models.security import AuthSession, User
 from schemas.auth import (
     AuthResponse,
-    CredentialsInput,
     EmailInput,
+    LoginInput,
     MessageResponse,
     PasswordResetConfirm,
     PendingVerificationResponse,
@@ -89,6 +89,10 @@ VERIFICATION_SENT = ("If that address needs confirming, we have sent a verificat
                      "Check your inbox and spam folder.")
 REGISTERED_PENDING = ("Check your email to confirm your address, then sign in. "
                       "The link expires in {hours} hours.")
+REGISTERED_EMAIL_FAILED = (
+    "Your account was created, but we could not send the verification email right now. "
+    "Please try 'Resend verification email' below shortly."
+)
 EMAILS_PER_ADDRESS_PER_HOUR = 3
 
 
@@ -104,10 +108,10 @@ async def _email_allowed(db: AsyncSession, scope: str, email: str) -> bool:
     return not result.exceeded
 
 
-async def _queue_verification(db: AsyncSession, user: User, tasks: BackgroundTasks) -> None:
+async def _send_verification(db: AsyncSession, user: User) -> bool:
     hours = settings.EMAIL_VERIFICATION_TOKEN_HOURS
     raw = await account_tokens.issue(db, user, account_tokens.VERIFY_EMAIL, timedelta(hours=hours))
-    tasks.add_task(send_email, verification_email(user.email, _link("/verify-email", raw), hours))
+    return await send_email(verification_email(user.email, _link("/verify-email", raw), hours))
 
 
 async def _queue_admin_notice(db: AsyncSession, tasks: BackgroundTasks, scope: str, user: User, build) -> None:
@@ -172,12 +176,15 @@ async def register(
         if required:
             return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
-    await _queue_verification(db, user, tasks)
+    verification_sent = await _send_verification(db, user)
     await db.refresh(user, attribute_names=["created_at"])   # set by the database
     await _queue_admin_notice(db, tasks, "registration", user, lambda to: admin_registration_email(
         to, user_id=user.id, email=user.email, name=user.display_name, registered_at=user.created_at,
         verified=user.email_verified_at is not None, verification_required=required))
     if required:
+        if not verification_sent:
+            failed = PendingVerificationResponse(message=REGISTERED_EMAIL_FAILED, email_sent=False)
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=failed.model_dump())
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
     return await _create_session(user, db, response, request)
 
@@ -185,7 +192,7 @@ async def register(
 @router.post("/login", response_model=AuthResponse, dependencies=[ip_limit("login", 5)])
 async def login(
     request: Request,
-    payload: CredentialsInput,
+    payload: LoginInput,
     response: Response,
     _: Annotated[None, Depends(require_trusted_origin)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -250,7 +257,12 @@ async def resend_verification(
     if await _email_allowed(db, "verify-resend", email):
         user = await db.scalar(select(User).where(User.email == email))
         if user is not None and user.email_verified_at is None:
-            await _queue_verification(db, user, tasks)
+            sent = await _send_verification(db, user)
+            if not sent:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="We could not send a verification email right now. Please try again shortly.",
+                )
     return MessageResponse(message=VERIFICATION_SENT)
 
 

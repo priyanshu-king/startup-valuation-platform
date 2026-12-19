@@ -57,9 +57,9 @@ def mails(kind: str, to: str | None = None):
     return [m for m in email_service.OUTBOX if m.kind == kind and (to is None or m.to == to)]
 
 
-async def register(email: str, password: str = PASSWORD):
+async def register(email: str, password: str = PASSWORD, display_name: str = "Test Founder"):
     async with anon() as client:
-        return await client.post("/api/auth/register", json={"email": email, "password": password})
+        return await client.post("/api/auth/register", json={"email": email, "password": password, "display_name": display_name})
 
 
 async def login(email: str, password: str = PASSWORD, ip: str | None = None):
@@ -467,7 +467,7 @@ async def test_expired_session_is_refused_and_removed(signed_in):
 async def test_session_cookie_lifetime_matches_server_expiry(signed_in):
     await signed_in()
     async with anon() as client:
-        response = await client.post("/api/auth/register", json={"email": "cookie-age@example.com", "password": PASSWORD})
+        response = await client.post("/api/auth/register", json={"email": "cookie-age@example.com", "password": PASSWORD, "display_name": "Cookie User"})
     cookie = response.headers["set-cookie"].lower()
     assert f"max-age={settings.SESSION_MAX_AGE_DAYS * 86400}" in cookie
     async with signed_in.sessions() as db:

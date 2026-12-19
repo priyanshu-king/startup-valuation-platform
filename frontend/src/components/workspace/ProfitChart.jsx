@@ -2,7 +2,7 @@ import {
   Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 
-const COLORS = ['#8b5cf6', '#22d3ee', '#e879f9']
+const COLORS = ['#2563eb', '#22d3ee', '#fb7185']
 
 function compact(value, currency) {
   try {
@@ -29,7 +29,7 @@ export default function ProfitChart({ data, series, currency, title, height = 28
           <XAxis dataKey="month" tickFormatter={(month) => `M${month}`} tick={{ fontSize: 12, fill: '#9997ae' }} stroke="#2a2a3a" />
           <YAxis tickFormatter={(value) => compact(value, currency)} width={72} tick={{ fontSize: 12, fill: '#9997ae' }} stroke="#2a2a3a" />
           <Tooltip
-            cursor={{ fill: 'rgba(139,92,246,0.08)' }}
+            cursor={{ fill: 'rgba(37,99,235,0.10)' }}
             contentStyle={{ background: '#14141c', border: '1px solid #2a2a3a', borderRadius: 10, color: '#ecebf5' }}
             formatter={(value, name) => [compact(value, currency), name]}
             labelFormatter={(month) => `Month ${month}`}

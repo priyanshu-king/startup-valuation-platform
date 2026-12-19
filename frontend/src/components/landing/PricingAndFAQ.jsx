@@ -92,7 +92,7 @@ export function PricingSection() {
               <p className="sv-plan-card__limits">{tier.priceNote}</p>
               <p className="sv-plan-card__target">{tier.target}</p>
               {tier.available
-                ? <Link className="sv-plan-card__action" to="/login">Start free</Link>
+                ? <Link className="sv-plan-card__action" to="/signup">Start free</Link>
                 : <button className="sv-plan-card__action" type="button" disabled aria-disabled="true">Coming soon</button>}
             </article>
           ))}

@@ -1,7 +1,12 @@
+const FIELD_LABELS = {
+  display_name: 'Full name',
+}
+
 function formatValidationErrors(details) {
   return details.map((detail) => {
     const location = Array.isArray(detail.loc) ? detail.loc.filter((part) => part !== 'body') : []
-    const field = location.length ? location.join('.') : 'request'
+    const rawField = location.length ? location.join('.') : 'request'
+    const field = FIELD_LABELS[rawField] || rawField
     const message = String(detail.msg ?? 'is invalid').replace(/^Value error,\s*/i, '')
     return `${field}: ${message}`
   }).join('; ')
@@ -103,7 +108,7 @@ export function createApiError(error) {
   }
 
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-    return Object.assign(new Error('The valuation request timed out. Check the service and try again.'), {
+    return Object.assign(new Error('The request timed out. Check the service and try again.'), {
       kind: 'timeout',
     })
   }

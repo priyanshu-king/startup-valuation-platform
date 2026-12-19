@@ -296,7 +296,7 @@ export function Pricing() {
               <p className="lp-plan__price">{plan.price[billing]}{plan.live && <small>/{billing === 'monthly' ? 'month' : 'year'}</small>}</p>
               <p className="lp-plan__period">{plan.live ? 'Free during preview' : billing === 'annual' ? 'Annual billing planned · not yet available' : 'Monthly billing planned · not yet available'}</p>
               {plan.live
-                ? <Link className="lp-btn lp-btn--primary lp-btn--block" to="/login">Start free <ArrowRight size={15} /></Link>
+                ? <Link className="lp-btn lp-btn--primary lp-btn--block" to="/signup">Start free <ArrowRight size={15} /></Link>
                 : <button type="button" className="lp-btn lp-btn--glass lp-btn--block" disabled>Upgrade — coming soon</button>}
               <p className="lp-plan__label">Included tools</p>
               <ul>{plan.tools.map((t) => <li key={t}><Check size={14} /> {t}</li>)}</ul>

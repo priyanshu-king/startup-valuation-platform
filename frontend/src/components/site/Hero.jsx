@@ -1,25 +1,25 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, Sparkles } from 'lucide-react'
 
-/** Slow, flowing violet / blue / magenta bands behind the hero (pure SVG + CSS). */
+/** Slow, flowing cobalt / royal-blue / cyan bands behind the hero (pure SVG + CSS). */
 export function FlowBackdrop({ className = '' }) {
   return (
     <div className={`lp-flow ${className}`} aria-hidden="true">
       <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="lp-band-a" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#7c3aed" />
-            <stop offset="45%" stopColor="#c026d3" />
-            <stop offset="100%" stopColor="#2563eb" />
+            <stop offset="0%" stopColor="#0b36b8" />
+            <stop offset="45%" stopColor="#1d5cff" />
+            <stop offset="100%" stopColor="#0ea5e9" />
           </linearGradient>
           <linearGradient id="lp-band-b" x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#22d3ee" />
-            <stop offset="50%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#8b5cf6" />
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="50%" stopColor="#2563eb" />
+            <stop offset="100%" stopColor="#0284c7" />
           </linearGradient>
           <linearGradient id="lp-band-c" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0%" stopColor="#a855f7" />
-            <stop offset="100%" stopColor="#e879f9" />
+            <stop offset="0%" stopColor="#0e3a9c" />
+            <stop offset="100%" stopColor="#22d3ee" />
           </linearGradient>
           <filter id="lp-soft" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="38" />
@@ -58,10 +58,10 @@ function ValuationVisual() {
         <svg className="lp-spark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="lp-spark-g" x1="0" x2="1">
-              <stop offset="0%" stopColor="#a78bfa" /><stop offset="100%" stopColor="#22d3ee" />
+              <stop offset="0%" stopColor="#3b82f6" /><stop offset="100%" stopColor="#38bdf8" />
             </linearGradient>
             <linearGradient id="lp-spark-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="rgba(139,92,246,.35)" /><stop offset="100%" stopColor="rgba(139,92,246,0)" />
+              <stop offset="0%" stopColor="rgba(37,99,235,.35)" /><stop offset="100%" stopColor="rgba(37,99,235,0)" />
             </linearGradient>
           </defs>
           <path d="M0 78 C 30 74, 50 70, 75 62 S 120 58, 150 44 S 210 36, 235 24 S 280 14, 300 8 L 300 90 L 0 90 Z" fill="url(#lp-spark-fill)" />

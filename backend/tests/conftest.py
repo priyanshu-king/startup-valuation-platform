@@ -88,7 +88,7 @@ async def signed_in():
         )
         clients.append(client)
         response = await client.post("/api/auth/register", json={
-            "email": email or f"user{n}@example.com", "password": password,
+            "email": email or f"user{n}@example.com", "password": password, "display_name": "Test Founder",
         })
         assert response.status_code == 201, response.text
         client.headers["X-CSRF-Token"] = response.json()["csrf_token"]

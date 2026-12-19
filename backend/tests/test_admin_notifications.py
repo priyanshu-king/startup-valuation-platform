@@ -46,7 +46,7 @@ def token_from(message) -> str:
     return message.link.split("#token=", 1)[1]
 
 
-async def register(email: str, name=None, password: str = PASSWORD, **extra):
+async def register(email: str, name="Test Founder", password: str = PASSWORD, **extra):
     body = {"email": email, "password": password, **extra}
     if name is not None:
         body["display_name"] = name
@@ -136,17 +136,25 @@ async def test_notices_never_contain_passwords_hashes_tokens_or_session_data(sig
 
 
 @pytest.mark.asyncio
-async def test_registration_without_name_matches_the_old_request(signed_in, production_like):
-    response = await register("plain@example.com")                    # exactly what older clients send
-    assert response.status_code == 202
+async def test_registration_without_name_is_rejected(signed_in, production_like):
+    response = await register("plain@example.com", name=None)
+    assert response.status_code == 422
+    assert mails("admin_registration") == []
     async with signed_in.sessions() as db:
-        user = await db.scalar(select(User).where(User.email == "plain@example.com"))
-    assert user.display_name is None
-    assert "Name: Not provided" in mails("admin_registration")[0].text
+        assert await db.scalar(select(User).where(User.email == "plain@example.com")) is None
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name, stored", [("", None), ("   ", None), ("\tAda\n\nL.\x00", "Ada L."), ("Zoë Ångström", "Zoë Ångström")])
+@pytest.mark.parametrize("name", ["", "   ", "\t\n"])
+async def test_empty_or_whitespace_names_are_rejected(signed_in, name):
+    response = await register(f"empty{abs(hash(name))}@example.com", name=name)
+    assert response.status_code == 422
+    async with signed_in.sessions() as db:
+        assert await db.scalar(select(User).where(User.email == f"empty{abs(hash(name))}@example.com")) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name, stored", [("\tAda\n\nL.\x00", "Ada L."), ("Zoë Ångström", "Zoë Ångström")])
 async def test_names_are_tidied(signed_in, name, stored):
     assert (await register(f"tidy{abs(hash(name))}@example.com", name=name)).status_code == 201
     async with signed_in.sessions() as db:
@@ -231,7 +239,7 @@ async def test_password_reset_that_verifies_an_address_sends_a_notice_once(signe
                                   json={"token": raw2, "password": PASSWORD})).status_code == 200
     [notice] = mails("admin_email_verified")
     assert "Verification status: Verified (password reset link)" in notice.text
-    assert "Name: Not provided" in notice.text
+    assert "Name: Test Founder" in notice.text
 
 
 # ── Failures and missing configuration ──────────────────────────────────────
@@ -364,8 +372,11 @@ async def test_cap_survives_rate_limiting_being_switched_off(signed_in, producti
 @pytest.mark.asyncio
 async def test_existing_flows_are_unchanged_with_notices_on(signed_in, production_like, monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", False)
-    client = await signed_in(email="compat@example.com")               # old-style registration (no name)
-    assert client.user["display_name"] is None and client.user["email_verified"] is False
+    client = await signed_in(email="compat@example.com")
+    async with signed_in.sessions() as db:
+        user = await db.scalar(select(User).where(User.email == "compat@example.com"))
+        user.display_name = None  # simulate legacy pre-fix account without a full name
+        await db.commit()
     async with anon() as other:                                        # sign-in ignores a stray name field
         login = await other.post("/api/auth/login", json={
             "email": "compat@example.com", "password": "shared-test-password-2026", "display_name": "ignored"})

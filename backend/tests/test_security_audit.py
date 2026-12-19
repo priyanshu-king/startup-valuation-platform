@@ -104,6 +104,6 @@ async def test_session_cookie_flags(signed_in):
     from httpx import AsyncClient as Client
     async with Client(transport=ASGITransport(app=app, client=("10.251.0.1", 1)), base_url="http://test") as client:
         await signed_in()
-        response = await client.post("/api/auth/register", json={"email": "cookie@example.com", "password": "cookie-test-password"})
+        response = await client.post("/api/auth/register", json={"email": "cookie@example.com", "password": "cookie-test-password", "display_name": "Cookie Tester"})
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "path=/api" in cookie

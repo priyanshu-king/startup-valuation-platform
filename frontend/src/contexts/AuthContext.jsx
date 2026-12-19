@@ -47,13 +47,25 @@ export function AuthProvider({ children }) {
     return () => { active = false }
   }, [applySession])
 
+  const clearError = useCallback(() => setError(''), [])
+
   const login = useCallback(async (credentials, register = false) => {
     const { data } = await (register ? authApi.register(credentials) : authApi.login(credentials))
     // Where email verification is required, registering does not sign in yet.
-    if (data?.verification_required) return { pending: true, message: data.message }
-    applySession(data)
+    if (data?.verification_required) {
+      return { pending: true, message: data.message, emailSent: data.email_sent !== false }
+    }
+    // Verify the browser actually persisted and sent back the HttpOnly session cookie
+    // before marking the user signed in, so protected routes cannot bounce back to /login.
+    const { data: sessionCheck } = await authApi.session()
+    if (!sessionCheck?.authenticated) {
+      setApiCsrfToken('')
+      setUser(null)
+      throw new Error('Sign-in succeeded, but your browser did not keep the session cookie. Allow cookies for this site and try again.')
+    }
+    applySession(sessionCheck)
     await syncPreferences()
-    return data.user
+    return sessionCheck.user
   }, [applySession])
 
   const clearLocal = useCallback(() => {
@@ -71,8 +83,8 @@ export function AuthProvider({ children }) {
   const updateUser = useCallback((changes) => setUser((current) => (current ? { ...current, ...changes } : current)), [])
 
   const value = useMemo(() => ({
-    user, loading, error, login, logout, clearLocal, updateUser,
-  }), [user, loading, error, login, logout, clearLocal, updateUser])
+    user, loading, error, clearError, login, logout, clearLocal, updateUser,
+  }), [user, loading, error, clearError, login, logout, clearLocal, updateUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

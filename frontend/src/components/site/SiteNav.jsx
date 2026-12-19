@@ -43,10 +43,24 @@ export default function SiteNav() {
         <Link to="/" aria-label="Startup Valuation home"><BrandMark /></Link>
         <div id="lp-nav-links" className={`lp-nav__links${open ? ' is-open' : ''}`}>
           {LINKS.map(([label, to]) => <Link key={label} to={to}>{label}</Link>)}
-          <Link className="lp-nav__mobile-only" to={user ? '/app/overview' : '/login'}>{user ? 'Open workspace' : 'Sign in'}</Link>
+          {user ? (
+            <Link className="lp-nav__mobile-only" to="/app/overview">Open workspace</Link>
+          ) : (
+            <>
+              <Link className="lp-nav__mobile-only" to="/login">Sign in</Link>
+              <Link className="lp-nav__mobile-only" to="/signup">Create account</Link>
+            </>
+          )}
         </div>
         <div className="lp-nav__actions">
-          <Link className="lp-nav__signin" to={user ? '/app/overview' : '/login'}>{user ? 'Workspace' : 'Sign in'}</Link>
+          {user ? (
+            <Link className="lp-nav__signin" to="/app/overview">Workspace</Link>
+          ) : (
+            <>
+              <Link className="lp-nav__signin" to="/login">Sign in</Link>
+              <Link className="lp-nav__signin lp-nav__signup" to="/signup">Create account</Link>
+            </>
+          )}
           <Link className="lp-btn lp-btn--primary lp-btn--sm" to="/valuation">Calculate valuation <ArrowRight size={15} /></Link>
           <button type="button" className="lp-nav__toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}
             aria-controls="lp-nav-links" aria-label={open ? 'Close navigation' : 'Open navigation'}>

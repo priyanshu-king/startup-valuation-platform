@@ -142,7 +142,7 @@ export default function CapTable() {
                 <Tooltip contentStyle={{ background: '#14141c', border: '1px solid #2a2a3a', borderRadius: 10, color: '#ecebf5' }} formatter={(value) => formatPercent(value)} />
                 <Legend />
                 <Bar dataKey="Before" fill="#4c4a66" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="After" fill="#8b5cf6" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="After" fill="#2563eb" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </figure>

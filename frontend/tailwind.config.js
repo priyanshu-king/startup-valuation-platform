@@ -14,30 +14,30 @@ export default {
       },
       // ── Brand Color Palette ────────────────────────────────
       colors: {
-        // Violet / electric-blue brand.
+        // Royal / electric blue brand (Equinox aesthetic).
         brand: {
-          50:  '#f5f3ff',
-          100: '#ede9fe',
-          200: '#ddd6fe',
-          300: '#c4b5fd',
-          400: '#a78bfa',
-          500: '#8b5cf6',   // Primary violet
-          600: '#7c3aed',
-          700: '#6d28d9',
-          800: '#5b21b6',
-          900: '#4c1d95',
-          950: '#2e1065',
+          50:  '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#2563eb',   // Electric royal blue
+          600: '#1d5cff',
+          700: '#1449d8',
+          800: '#1e3a8a',
+          900: '#102154',
+          950: '#07102c',
         },
         accent: {
-          400: '#60a5fa',   // Electric blue
-          500: '#3b82f6',
-          600: '#d946ef',   // Magenta
+          400: '#38bdf8',   // Cyan sky
+          500: '#0ea5e9',
+          600: '#22d3ee',   // Bright cyan
         },
         surface: {
-          900: '#0b0b10',   // Page background
-          800: '#14141c',   // Card background
-          700: '#1b1b26',   // Elevated card
-          600: '#23232f',   // Hover state
+          900: '#02040a',   // Deep midnight canvas
+          800: '#070d20',   // Dark navy card
+          700: '#0c1530',   // Elevated navy panel
+          600: '#142147',   // Hover / hairline surface
         },
       },
 
@@ -50,19 +50,19 @@ export default {
 
       // ── Custom Shadows ────────────────────────────────────
       boxShadow: {
-        'card':      '0 4px 24px 0 rgba(0, 0, 0, 0.35)',
-        'card-lg':   '0 8px 48px 0 rgba(0, 0, 0, 0.45)',
-        'glow':      '0 0 24px rgba(124, 58, 237, 0.35)',
-        'glow-sm':   '0 0 12px rgba(124, 58, 237, 0.25)',
-        'glow-accent': '0 0 24px rgba(217, 70, 239, 0.25)',
+        'card':      '0 8px 30px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+        'card-lg':   '0 18px 56px 0 rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+        'glow':      '0 10px 30px -6px rgba(29, 92, 255, 0.55)',
+        'glow-sm':   '0 6px 20px -6px rgba(29, 92, 255, 0.45)',
+        'glow-accent': '0 0 26px rgba(56, 189, 248, 0.30)',
       },
 
       // ── Gradients ─────────────────────────────────────────
       backgroundImage: {
-        'gradient-brand':   'linear-gradient(120deg, #7c3aed 0%, #3b82f6 100%)',
-        'gradient-dark':    'linear-gradient(180deg, #0f1117 0%, #161b27 100%)',
-        'gradient-card':    'linear-gradient(135deg, rgba(30, 37, 53, 0.8) 0%, rgba(22, 27, 39, 0.8) 100%)',
-        'gradient-glow':    'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.12) 0%, transparent 60%)',
+        'gradient-brand':   'linear-gradient(180deg, #2e72ff 0%, #1449d8 100%)',
+        'gradient-dark':    'linear-gradient(180deg, #02040a 0%, #070d20 100%)',
+        'gradient-card':    'linear-gradient(160deg, rgba(10, 20, 48, 0.85) 0%, rgba(5, 10, 26, 0.85) 100%)',
+        'gradient-glow':    'radial-gradient(ellipse at top, rgba(29, 92, 255, 0.22) 0%, transparent 62%)',
       },
 
       // ── Animation ─────────────────────────────────────────
@@ -92,8 +92,8 @@ export default {
           '100%': { opacity: '1', transform: 'scale(1)' },
         },
         glowPulse: {
-          '0%, 100%': { boxShadow: '0 0 12px rgba(124, 58, 237, 0.25)' },
-          '50%':      { boxShadow: '0 0 28px rgba(61, 90, 241, 0.50)' },
+          '0%, 100%': { boxShadow: '0 0 12px rgba(29, 92, 255, 0.28)' },
+          '50%':      { boxShadow: '0 0 28px rgba(56, 189, 248, 0.45)' },
         },
       },
 

@@ -253,13 +253,13 @@ export default function OverviewPage() {
                       <BarChart data={chart} margin={{ top: 10, right: 6, bottom: 0, left: -8 }}>
                         <defs>
                           <linearGradient id="ov-bar-hot" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#8b5cf6" /><stop offset="100%" stopColor="#3b82f6" />
+                            <stop offset="0%" stopColor="#38bdf8" /><stop offset="100%" stopColor="#1d5cff" />
                           </linearGradient>
                         </defs>
                         <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
                         <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#8e8ca6', fontSize: 12 }} />
                         <YAxis tickLine={false} axisLine={false} tick={{ fill: '#8e8ca6', fontSize: 12 }} width={44} tickFormatter={(v) => `${v}`} />
-                        <Tooltip content={<ValuationTooltip />} cursor={{ fill: 'rgba(139,92,246,0.08)' }} />
+                        <Tooltip content={<ValuationTooltip />} cursor={{ fill: 'rgba(37,99,235,0.10)' }} />
                         <Bar dataKey="base" radius={[8, 8, 4, 4]} maxBarSize={46}>
                           {chart.map((entry) => <Cell key={entry.id} fill={entry.latest ? 'url(#ov-bar-hot)' : 'rgba(255,255,255,0.1)'} />)}
                         </Bar>

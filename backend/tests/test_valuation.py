@@ -62,6 +62,7 @@ async def client(setup_db):
         auth = await c.post("/api/auth/register", json={
             "email": "valuation-test@example.com",
             "password": "test-password-for-suite",
+            "display_name": "Valuation Tester",
         })
         assert auth.status_code == 201, auth.text
         c.headers["X-CSRF-Token"] = auth.json()["csrf_token"]

@@ -165,9 +165,9 @@ function Results({ result, currency, stale }) {
 
       <div className="whatif-charts">
         <CashChart title="Closing cash: original vs simulated (estimate)" data={chart} currency={currency} height={260}
-          series={[{ key: 'originalCash', label: 'Original', color: '#6b6980' }, { key: 'simulatedCash', label: 'Simulated', color: '#8b5cf6' }]} />
+          series={[{ key: 'originalCash', label: 'Original', color: '#64748b' }, { key: 'simulatedCash', label: 'Simulated', color: '#38bdf8' }]} />
         <ProfitChart title="Monthly EBITDA: original vs simulated (estimate)" data={chart} currency={currency} height={260}
-          series={[{ key: 'originalEbitda', label: 'Original', color: '#6b6980' }, { key: 'simulatedEbitda', label: 'Simulated', color: '#8b5cf6' }]} />
+          series={[{ key: 'originalEbitda', label: 'Original', color: '#64748b' }, { key: 'simulatedEbitda', label: 'Simulated', color: '#38bdf8' }]} />
       </div>
 
       <CaseSummary result={result} currency={currency} />

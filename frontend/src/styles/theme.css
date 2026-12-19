@@ -1,22 +1,24 @@
 /*
- * Startup Valuation design system — dark charcoal with violet, electric-blue
- * and magenta accents. Loaded after every other stylesheet.
+ * Startup Valuation design system — Equinox-inspired midnight navy,
+ * electric royal blue and cyan accents. Loaded after every other stylesheet.
  */
 :root {
   --sv-serif: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
   --sv-sans: Inter, system-ui, sans-serif;
-  --sv-bg: #0b0b10;
-  --sv-panel: #14141c;
-  --sv-raised: #1b1b26;
-  --sv-line: #2a2a3a;
-  --sv-ink: #ecebf5;
-  --sv-body: #c9c7da;
-  --sv-muted: #9997ae;
-  --sv-violet: #8b5cf6;
-  --sv-blue: #3b82f6;
-  --sv-magenta: #d946ef;
-  --sv-grad: linear-gradient(120deg, #7c3aed 0%, #3b82f6 55%, #22d3ee 100%);
-  --sv-grad-warm: linear-gradient(120deg, #a855f7 0%, #d946ef 50%, #3b82f6 100%);
+  --sv-bg: #02040a;
+  --sv-panel: #070d20;
+  --sv-raised: #0b142d;
+  --sv-line: #152248;
+  --sv-ink: #f8fafc;
+  --sv-body: #b8c4de;
+  --sv-muted: #7c8db0;
+  --sv-violet: #2563eb;
+  --sv-blue: #1d5cff;
+  --sv-cyan: #38bdf8;
+  --sv-magenta: #0ea5e9;
+  --sv-grad: linear-gradient(180deg, #2e72ff 0%, #1449d8 100%);
+  --sv-grad-accent: linear-gradient(120deg, #1d5cff 0%, #2563eb 52%, #38bdf8 100%);
+  --sv-grad-warm: linear-gradient(120deg, #1d5cff 0%, #0ea5e9 55%, #38bdf8 100%);
   --sv-radius: 14px;
   --sv-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sv-display: 'Inter', system-ui, sans-serif;
@@ -25,8 +27,8 @@
 
 html, body { background: var(--sv-bg); color: var(--sv-ink); }
 body { font-family: var(--sv-font); -webkit-font-smoothing: antialiased; }
-::selection { background: rgba(139, 92, 246, .45); color: #fff; }
-:focus-visible { outline: 2px solid var(--sv-violet); outline-offset: 2px; }
+::selection { background: rgba(37, 99, 235, .45); color: #fff; }
+:focus-visible { outline: 2px solid var(--sv-cyan); outline-offset: 2px; }
 
 /* ── Workspace shell ─────────────────────────────────────────────────── */
 .app-workspace {
@@ -37,81 +39,155 @@ body { font-family: var(--sv-font); -webkit-font-smoothing: antialiased; }
   --workspace-green: var(--sv-violet);
   --sv-serif: var(--sv-display);
   background:
-    radial-gradient(900px 420px at 85% -120px, rgba(124, 58, 237, .16), transparent 70%),
-    radial-gradient(700px 360px at 10% -160px, rgba(59, 130, 246, .12), transparent 70%),
+    radial-gradient(960px 440px at 85% -120px, rgba(29, 92, 255, .20), transparent 70%),
+    radial-gradient(720px 380px at 8% -140px, rgba(14, 165, 233, .13), transparent 70%),
     var(--sv-bg) !important;
   color: var(--sv-ink);
   font-family: var(--sv-font);
 }
-.app-workspace .workspace-sidebar { background: #0f0f16 !important; border-color: var(--sv-line) !important; }
-.app-workspace .workspace-topbar { background: rgba(11, 11, 16, .82) !important; backdrop-filter: blur(10px); border-color: var(--sv-line) !important; }
+.app-workspace .workspace-sidebar {
+  background: #050917 !important;
+  border-color: var(--sv-line) !important;
+  box-shadow: 1px 0 0 rgba(59, 130, 246, .06);
+}
+.app-workspace .workspace-topbar {
+  background: rgba(2, 4, 10, .84) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  border-color: var(--sv-line) !important;
+}
 .app-workspace .workspace-tool-card,
-.app-workspace .workspace-empty-state { background: var(--sv-panel) !important; border-color: var(--sv-line) !important; border-radius: var(--sv-radius); }
+.app-workspace .workspace-empty-state {
+  background: linear-gradient(180deg, rgba(10, 20, 48, .78), rgba(6, 12, 30, .92)) !important;
+  border-color: var(--sv-line) !important;
+  border-radius: var(--sv-radius);
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
 .app-workspace .workspace-page__heading h1,
-.app-workspace .workspace-tool-card__heading h2 { font-family: var(--sv-display); letter-spacing: -.02em; font-weight: 650; }
+.app-workspace .workspace-tool-card__heading h2 {
+  font-family: var(--sv-display);
+  letter-spacing: -.02em;
+  font-weight: 650;
+  color: #fff;
+}
 .app-workspace .workspace-page__heading h1 { font-size: clamp(28px, 3.2vw, 40px); }
 .app-workspace .workspace-nav__link { border-radius: 10px; transition: background .15s ease, color .15s ease; }
-.app-workspace .workspace-nav__link:hover { background: rgba(139, 92, 246, .10) !important; color: var(--sv-ink) !important; }
-.app-workspace .workspace-nav__link.is-active { background: linear-gradient(90deg, rgba(124, 58, 237, .32), rgba(59, 130, 246, .14)) !important; color: #fff !important; box-shadow: inset 2px 0 0 var(--sv-violet); }
-.app-workspace .workspace-brand__mark { background: var(--sv-grad) !important; color: #fff !important; }
+.app-workspace .workspace-nav__link:hover { background: rgba(37, 99, 235, .14) !important; color: var(--sv-ink) !important; }
+.app-workspace .workspace-nav__link.is-active {
+  background: linear-gradient(90deg, rgba(29, 92, 255, .34), rgba(56, 189, 248, .12)) !important;
+  color: #fff !important;
+  box-shadow: inset 2px 0 0 #38bdf8;
+}
+.app-workspace .workspace-brand__mark {
+  background: var(--sv-grad) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 8px -2px rgba(29, 92, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .32);
+}
 
-/* Primary actions: gradient; secondary: outlined */
+/* Primary actions: Equinox blue gradient; secondary: dark glass outlined */
 .app-workspace .workspace-tool-action,
 .app-workspace .workspace-primary-action,
 .app-workspace .roadmap-button--primary,
 .roadmap-builder .roadmap-button--primary,
 .app-workspace .segmented button[aria-pressed='true'],
 .app-workspace .segmented button[aria-selected='true'] {
-  background: var(--sv-grad) !important; color: #fff !important; border: 0 !important;
-  box-shadow: 0 6px 22px -8px rgba(124, 58, 237, .65);
+  background: var(--sv-grad) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 2px 10px -2px rgba(29, 92, 255, .75), inset 0 1px 0 rgba(255, 255, 255, .28);
 }
 .app-workspace .workspace-tool-action:hover:not(:disabled),
 .app-workspace .workspace-primary-action:hover { filter: brightness(1.08); }
 .app-workspace .workspace-secondary-button,
 .app-workspace .roadmap-button--outline,
-.roadmap-builder .roadmap-button--outline { border-color: var(--sv-line) !important; color: var(--sv-ink) !important; background: transparent !important; }
-.app-workspace .workspace-secondary-button:hover:not(:disabled) { border-color: var(--sv-violet) !important; }
+.roadmap-builder .roadmap-button--outline {
+  border-color: rgba(59, 130, 246, .28) !important;
+  color: var(--sv-ink) !important;
+  background: rgba(12, 24, 58, .32) !important;
+}
+.app-workspace .workspace-secondary-button:hover:not(:disabled) {
+  border-color: rgba(96, 165, 250, .58) !important;
+  background: rgba(20, 42, 98, .48) !important;
+}
 
 /* Inputs */
 .app-workspace input:not([type='checkbox']):not([type='range']),
 .app-workspace select, .app-workspace textarea,
 .roadmap-builder input, .roadmap-builder select, .roadmap-builder textarea {
-  background: #101018 !important; color: var(--sv-ink) !important; border-color: var(--sv-line) !important;
+  background: #091127 !important;
+  color: var(--sv-ink) !important;
+  border-color: var(--sv-line) !important;
 }
 .app-workspace input:focus, .app-workspace select:focus, .app-workspace textarea:focus,
 .roadmap-builder input:focus, .roadmap-builder select:focus, .roadmap-builder textarea:focus {
-  border-color: var(--sv-violet) !important; box-shadow: 0 0 0 3px rgba(139, 92, 246, .22) !important; outline: none;
+  border-color: rgba(59, 130, 246, .65) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .25) !important;
+  outline: none;
 }
 .app-workspace input[type='date']::-webkit-calendar-picker-indicator,
-.app-workspace input[type='month']::-webkit-calendar-picker-indicator { filter: invert(.85); }
-.app-workspace option { background: #14141c; color: var(--sv-ink); }
+.app-workspace input[type='month']::-webkit-calendar-picker-indicator { filter: invert(.85) sepia(1) saturate(3) hue-rotate(190deg); }
+.app-workspace option { background: #070d20; color: var(--sv-ink); }
 
 /* Tables and metrics */
-.app-workspace .workspace-table thead th { background: #12121a !important; color: var(--sv-muted) !important; }
+.app-workspace .workspace-table thead th { background: #060c1f !important; color: var(--sv-muted) !important; }
 .app-workspace .workspace-table td, .app-workspace .workspace-table th { border-color: var(--sv-line) !important; }
-.app-workspace .workspace-table tbody tr:hover { background: rgba(139, 92, 246, .05); }
-.app-workspace .workspace-tool-metrics > div { background: var(--sv-raised) !important; border-color: var(--sv-line) !important; border-radius: 12px; }
-.app-workspace .is-positive { color: #5eead4 !important; }
-.app-workspace .is-negative { color: #ff8f8f !important; }
-.app-workspace .progress-bar { background: #23232f; }
-.app-workspace .progress-bar > span, .roadmap-timeline__fill { background: var(--sv-grad) !important; }
-.roadmap-timeline__bar { background: rgba(139, 92, 246, .35) !important; }
-.roadmap-timeline__milestone { color: #c4b5fd !important; }
-.roadmap-architecture__node { background: rgba(139, 92, 246, .12) !important; border-color: rgba(139, 92, 246, .55) !important; color: #e4dcff !important; }
-.roadmap-architecture__arrow, .roadmap-architecture__grid strong { color: #b9a4ff !important; }
+.app-workspace .workspace-table tbody tr:hover { background: rgba(37, 99, 235, .07); }
+.app-workspace .workspace-tool-metrics > div {
+  background: var(--sv-raised) !important;
+  border-color: var(--sv-line) !important;
+  border-radius: 12px;
+}
+.app-workspace .is-positive { color: #34d399 !important; }
+.app-workspace .is-negative { color: #fb7185 !important; }
+.app-workspace .progress-bar { background: #0e1a3a; }
+.app-workspace .progress-bar > span, .roadmap-timeline__fill { background: var(--sv-grad-accent) !important; }
+.roadmap-timeline__bar { background: rgba(37, 99, 235, .36) !important; }
+.roadmap-timeline__milestone { color: #93c5fd !important; }
+.roadmap-architecture__node {
+  background: rgba(29, 92, 255, .14) !important;
+  border-color: rgba(59, 130, 246, .52) !important;
+  color: #dbeafe !important;
+}
+.roadmap-architecture__arrow, .roadmap-architecture__grid strong { color: #60a5fa !important; }
 
-/* Auth */
-.auth-page { background:
-  radial-gradient(800px 500px at 80% 10%, rgba(124, 58, 237, .28), transparent 65%),
-  radial-gradient(700px 500px at 10% 90%, rgba(59, 130, 246, .22), transparent 65%),
-  var(--sv-bg) !important; }
-.auth-card { background: rgba(20, 20, 28, .88) !important; border-color: var(--sv-line) !important; backdrop-filter: blur(8px); }
-.auth-card button[type='submit'] { background: var(--sv-grad) !important; color: #fff !important; border: 0 !important; }
-.auth-card input { background: #101018 !important; color: var(--sv-ink) !important; border-color: var(--sv-line) !important; }
+/* Auth — Equinox luminous dark-navy glass aesthetic */
+.auth-page {
+  background:
+    radial-gradient(760px 480px at 84% 92%, rgba(29, 92, 255, .32), transparent 65%),
+    radial-gradient(720px 460px at 14% 90%, rgba(14, 165, 233, .22), transparent 66%),
+    radial-gradient(640px 360px at 50% -6%, rgba(22, 82, 240, .20), transparent 70%),
+    var(--sv-bg) !important;
+}
+.auth-card {
+  background: linear-gradient(180deg, rgba(7, 13, 34, .88), rgba(4, 9, 24, .92)) !important;
+  border: 1px solid rgba(59, 130, 246, .26) !important;
+  backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 18px 48px -24px rgba(0, 0, 0, .92), 0 0 0 1px rgba(59, 130, 246, .08), inset 0 1px 0 rgba(255, 255, 255, .09);
+}
+.auth-card button[type='submit'] {
+  background: var(--sv-grad) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 2px 10px -2px rgba(29, 92, 255, .80), inset 0 1px 0 rgba(255, 255, 255, .28) !important;
+}
+.auth-card button[type='submit']:hover:not(:disabled) { filter: brightness(1.08); }
+.auth-card input {
+  background: #091127 !important;
+  color: var(--sv-ink) !important;
+  border-color: rgba(59, 130, 246, .22) !important;
+}
+.auth-card input:focus {
+  border-color: rgba(96, 165, 250, .65) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .25) !important;
+}
 
 /* Roadmap builder (public) */
-.roadmap-builder { background:
-  radial-gradient(900px 420px at 90% -100px, rgba(124, 58, 237, .18), transparent 70%), var(--sv-bg) !important; color: var(--sv-ink); }
+.roadmap-builder {
+  background:
+    radial-gradient(960px 440px at 88% -100px, rgba(29, 92, 255, .20), transparent 70%),
+    radial-gradient(700px 360px at 10% 100%, rgba(14, 165, 233, .12), transparent 68%),
+    var(--sv-bg) !important;
+  color: var(--sv-ink);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

@@ -27,7 +27,7 @@ async def test_session_status_is_quiet_for_anonymous_visitors(signed_in):
 async def test_profile_preferences_and_avatar(signed_in):
     client = await signed_in()
     account = (await client.get("/api/account")).json()
-    assert account["preferences"]["currency"] == "INR" and account["display_name"] is None
+    assert account["preferences"]["currency"] == "INR" and account["display_name"] == "Test Founder"
 
     assert (await client.patch("/api/account/profile", json={"display_name": "  Priya   Sharma "})).json()["display_name"] == "Priya Sharma"
     assert (await client.get("/api/auth/me")).json()["user"]["display_name"] == "Priya Sharma"

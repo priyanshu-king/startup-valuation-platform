@@ -48,7 +48,7 @@ async def auth_setup_db():
 
 
 async def register(client: AsyncClient, email: str) -> dict:
-    response = await client.post("/api/auth/register", json={"email": email, "password": PASSWORD})
+    response = await client.post("/api/auth/register", json={"email": email, "password": PASSWORD, "display_name": "Test Founder"})
     assert response.status_code == 201, response.text
     data = response.json()
     client.headers["X-CSRF-Token"] = data["csrf_token"]

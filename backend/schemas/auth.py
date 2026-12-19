@@ -8,31 +8,40 @@ from core.timeutils import UTCDateTime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 
 
+class LoginInput(BaseModel):
+    email: EmailStr
+    # Login accepts any non-empty password so Argon2 verification returns a uniform 401
+    # rather than leaking the minimum length rule as a 422 before checking credentials.
+    password: str = Field(min_length=1, max_length=128)
+
+
 class CredentialsInput(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
 
 
 class RegisterInput(CredentialsInput):
-    """Registration: credentials plus an optional name.
+    """Registration: credentials plus a mandatory full name.
 
-    The name is optional so older clients that send only email and password keep working.
-    It is tidied the same way as the Account settings name: control characters removed,
-    runs of whitespace collapsed, and an empty result stored as no name.
+    The name is tidied the same way as the Account settings name: control characters
+    removed, runs of whitespace collapsed, and leading/trailing whitespace trimmed.
+    Empty or whitespace-only names are rejected.
     """
 
-    display_name: str | None = Field(default=None, max_length=80)
+    display_name: str = Field(..., min_length=1, max_length=80)
 
     @field_validator("display_name", mode="before")
     @classmethod
     def _tidy_name(cls, value):
         if value is None:
-            return None
+            raise ValueError("Full name is required.")
         if not isinstance(value, str):
-            raise ValueError("Name must be text.")
+            raise ValueError("Full name must be text.")
         cleaned = "".join(ch for ch in value if not unicodedata.category(ch).startswith("C") or ch.isspace())
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
-        return cleaned or None
+        if not cleaned:
+            raise ValueError("Full name is required.")
+        return cleaned
 
 
 class EmailInput(BaseModel):
@@ -72,6 +81,7 @@ class PendingVerificationResponse(BaseModel):
     """Registration accepted, but the address must be confirmed before signing in."""
 
     verification_required: bool = True
+    email_sent: bool = True
     message: str
 
 

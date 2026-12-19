@@ -2,7 +2,7 @@ import {
   CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 
-const SERIES_COLORS = { base: '#8b5cf6', best: '#22d3ee', worst: '#e879f9', revenue: '#60a5fa', expenses: '#e879f9', closingCash: '#8b5cf6' }
+const SERIES_COLORS = { base: '#2563eb', best: '#22d3ee', worst: '#fb7185', revenue: '#60a5fa', expenses: '#fb7185', closingCash: '#2563eb' }
 
 function compact(value, currency) {
   try {
@@ -41,7 +41,7 @@ export default function CashChart({ data, series, currency, title, height = 280 
               type="monotone"
               dataKey={key}
               name={label}
-              stroke={color || SERIES_COLORS[key] || '#8b5cf6'}
+              stroke={color || SERIES_COLORS[key] || '#2563eb'}
               strokeWidth={key === 'base' || key === 'closingCash' ? 2.5 : 1.75}
               dot={false}
               isAnimationActive={false}
