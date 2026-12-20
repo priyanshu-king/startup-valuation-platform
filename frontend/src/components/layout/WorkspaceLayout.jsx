@@ -14,6 +14,7 @@ import {
   Menu,
   PieChart,
   Settings,
+  ShieldCheck,
   X,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -38,7 +39,7 @@ const NAV_GROUPS = [
     { label: 'Settings', path: '/app/settings', icon: Settings },
   ]],
 ]
-const NAV_ITEMS = NAV_GROUPS.flatMap(([, items]) => items)
+const NAV_ITEMS_BASE = NAV_GROUPS.flatMap(([, items]) => items)
 
 export default function WorkspaceLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -46,7 +47,11 @@ export default function WorkspaceLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const current = NAV_ITEMS.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) ?? NAV_ITEMS[0]
+  const adminItem = { label: 'Admin Payments', path: '/app/admin/payments', icon: ShieldCheck }
+  const activeList = user?.is_admin ? [...NAV_ITEMS_BASE, adminItem] : NAV_ITEMS_BASE
+  const current = location.pathname.startsWith('/app/checkout')
+    ? { label: 'Checkout' }
+    : activeList.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) ?? NAV_ITEMS_BASE[0]
 
   async function handleLogout() {
     setLogoutError('')
@@ -82,10 +87,23 @@ export default function WorkspaceLayout() {
               ))}
             </div>
           ))}
+          {user?.is_admin && (
+            <div className="workspace-nav__group">
+              <p className="workspace-nav-label">Administration</p>
+              <NavLink
+                to="/app/admin/payments"
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `workspace-nav__link${isActive ? ' is-active' : ''}`}
+              >
+                <ShieldCheck size={17} strokeWidth={1.8} />
+                <span>Admin Payments</span>
+              </NavLink>
+            </div>
+          )}
         </nav>
-        <Link to="/#pricing" className="workspace-upgrade" onClick={() => setMenuOpen(false)}>
-          <strong>Pro · coming soon</strong>
-          <span>All tools are free during the preview. See the planned plans.</span>
+        <Link to="/app/settings?section=plan" className="workspace-upgrade" onClick={() => setMenuOpen(false)}>
+          <strong>{user?.current_plan === 'advisor' ? 'Advisor plan' : user?.current_plan === 'pro' ? 'Pro plan' : 'Free plan · Upgrade'}</strong>
+          <span>{user?.current_plan && user.current_plan !== 'free' ? 'Manage your active subscription and payment history.' : 'View plans, payment status and subscription history.'}</span>
         </Link>
       </aside>
 

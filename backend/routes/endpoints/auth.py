@@ -14,6 +14,7 @@ from routes.dependencies import (
     CurrentSession,
     CurrentUser,
     SESSION_COOKIE,
+    is_user_admin,
     require_csrf,
     require_trusted_origin,
 )
@@ -61,6 +62,10 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
+def _serialize_user(user: User) -> UserResponse:
+    return UserResponse.model_validate(user).model_copy(update={"is_admin": is_user_admin(user)})
+
+
 async def _create_session(user: User, db: AsyncSession, response: Response, request: Request | None = None) -> AuthResponse:
     token, csrf_token = new_session_tokens()
     now = datetime.now(timezone.utc)
@@ -76,7 +81,7 @@ async def _create_session(user: User, db: AsyncSession, response: Response, requ
     db.add(session)
     await db.flush()
     _set_session_cookie(response, token)
-    return AuthResponse(user=UserResponse.model_validate(user), csrf_token=csrf_token)
+    return AuthResponse(user=_serialize_user(user), csrf_token=csrf_token)
 
 
 
@@ -287,7 +292,7 @@ async def session_status(request: Request, db: Annotated[AsyncSession, Depends(g
         user = await get_current_user(session, db)
     except HTTPException:
         return {"authenticated": False}
-    return {"authenticated": True, **AuthResponse(user=UserResponse.model_validate(user), csrf_token=session.csrf_token).model_dump(mode="json")}
+    return {"authenticated": True, **AuthResponse(user=_serialize_user(user), csrf_token=session.csrf_token).model_dump(mode="json")}
 
 
 @router.get("/me", response_model=AuthResponse)
@@ -295,7 +300,7 @@ async def current_user(
     user: CurrentUser,
     session: CurrentSession,
 ) -> AuthResponse:
-    return AuthResponse(user=UserResponse.model_validate(user), csrf_token=session.csrf_token)
+    return AuthResponse(user=_serialize_user(user), csrf_token=session.csrf_token)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

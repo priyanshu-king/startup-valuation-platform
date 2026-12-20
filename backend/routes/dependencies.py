@@ -80,6 +80,27 @@ async def require_trusted_origin(request: Request) -> None:
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request origin is not allowed.")
 
 
+def is_user_admin(user: User) -> bool:
+    """Explicit admin check: database flag or ADMIN_EMAILS allowlist only.
+
+    Never grants admin access from ADMIN_NOTIFICATION_EMAIL.
+    """
+    if bool(getattr(user, "is_admin", False)):
+        return True
+    email = (user.email or "").strip().lower()
+    return bool(email and email in settings.admin_emails_set)
+
+
+async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if not is_user_admin(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access is required.",
+        )
+    return user
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentAdmin = Annotated[User, Depends(require_admin)]
 CurrentSession = Annotated[AuthSession, Depends(get_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf)]

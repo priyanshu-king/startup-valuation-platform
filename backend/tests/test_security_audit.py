@@ -24,6 +24,8 @@ PUBLIC = {
     ("POST", "/api/auth/verify-email/resend"),
     ("POST", "/api/auth/password-reset/request"),
     ("POST", "/api/auth/password-reset/confirm"),
+    # Public pricing catalog only (plan names and INR prices; never bank/UPI details).
+    ("GET", "/api/payments/plans"),
 }
 DOCS = {"/api/docs", "/api/redoc", "/api/openapi.json", "/api/docs/oauth2-redirect"}
 

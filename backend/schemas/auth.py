@@ -63,6 +63,9 @@ class UserResponse(BaseModel):
     display_name: str | None = None
     created_at: UTCDateTime
     email_verified_at: UTCDateTime | None = None
+    is_admin: bool = False
+    current_plan: str = "free"
+    plan_expires_at: UTCDateTime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

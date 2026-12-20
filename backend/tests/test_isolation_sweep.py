@@ -34,6 +34,9 @@ BODIES = {
     ("POST", "/api/readiness/companies/{company_id}/import"): {"items": [{"id": "ownership-records", "status": "done"}]},
     ("POST", "/api/readiness/companies/{company_id}/snapshots"): {"note": "Injected"},
     ("POST", "/api/insights/scenarios/{scenario_id}/what-if"): {"levers": {"revenueChangePercent": 10}},
+    ("POST", "/api/admin/payments/{payment_id}/approve"): {},
+    ("POST", "/api/admin/payments/{payment_id}/reject"): {"rejection_reason": "Injected rejection reason"},
+    ("PATCH", "/api/admin/payments/{payment_id}/note"): {"admin_note": "Injected note"},
 }
 QUERY = {("DELETE", "/api/companies/{company_id}"): {"confirm_name": COMPANY["name"]}}
 
@@ -68,10 +71,30 @@ async def test_no_user_can_reach_another_users_records(signed_in):
     session_id = (await alice.get("/api/account/sessions")).json()[0]["id"]
     await alice.patch(f"/api/readiness/companies/{company['id']}/items/team_profiles", json={"status": "done", "notes": "Alice"})
     await alice.post(f"/api/readiness/companies/{company['id']}/snapshots", json={"note": "Alice snapshot"})
+    from models.billing import PaymentProof, PaymentRequest
+    from datetime import datetime, timezone
+    async with signed_in.sessions() as db:
+        from sqlalchemy import select
+        from models.security import User
+        alice_user = await db.scalar(select(User).where(User.email == (await alice.get("/api/auth/me")).json()["user"]["email"]))
+        alice_payment = PaymentRequest(
+            user_id=alice_user.id, plan="pro", billing_cycle="monthly", amount_inr=999,
+            currency="INR", utr="UTRALICE0001", utr_normalized="UTRALICE0001",
+            payment_date=date.today(), status="pending",
+        )
+        db.add(alice_payment)
+        await db.flush()
+        db.add(PaymentProof(
+            payment_id=alice_payment.id, filename="proof.png", content_type="image/png",
+            size_bytes=16, sha256="0" * 64, data=b"\x89PNG\r\n\x1a\n" + b"\x00" * 8,
+            created_at=datetime.now(timezone.utc),
+        ))
+        await db.commit()
+        payment_id = alice_payment.id
     ids = {"company_id": company["id"], "valuation_id": valuation["valuation_id"], "report_id": report_id,
            "run_id": run["id"], "scenario_id": scenario["id"], "roadmap_id": roadmap["id"], "project_id": project["id"],
            "milestone_id": milestone["id"], "task_id": task["id"], "session_id": session_id,
-           "item_key": "team_profiles"}
+           "item_key": "team_profiles", "payment_id": payment_id}
     before = await _snapshot(alice)
 
     checked, failures = 0, []
@@ -90,8 +113,9 @@ async def test_no_user_can_reach_another_users_records(signed_in):
                 kwargs["params"] = QUERY[(method, path)]
             response = await mallory.request(method, url, **kwargs)
             checked += 1
-            if response.status_code != 404:
-                failures.append(f"{method} {path} → {response.status_code} {response.text[:120]}")
+            expected = 403 if path.startswith("/api/admin/") else 404
+            if response.status_code != expected:
+                failures.append(f"{method} {path} → {response.status_code} (expected {expected}) {response.text[:120]}")
     assert not failures, "\n".join(failures)
     assert checked >= 36
 
@@ -99,7 +123,8 @@ async def test_no_user_can_reach_another_users_records(signed_in):
     assert await _snapshot(alice) == before
     for url in (f"/api/companies/{company['id']}", f"/api/valuation/{valuation['valuation_id']}", f"/api/reports/{report_id}",
                 f"/api/valuation-lab/runs/{run['id']}", f"/api/scenarios/{scenario['id']}", f"/api/roadmaps/{roadmap['id']}",
-                f"/api/projects/{project['id']}", f"/api/readiness/companies/{company['id']}"):
+                f"/api/projects/{project['id']}", f"/api/readiness/companies/{company['id']}",
+                f"/api/payments/{payment_id}/proof"):
         assert (await alice.get(url)).status_code == 200, url
     # Mallory's own lists stay empty.
     assert (await mallory.get("/api/companies")).json() == []

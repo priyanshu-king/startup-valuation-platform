@@ -21,6 +21,7 @@ from core.config import settings
 from core.rate_limit import ip_limit
 from core.security import password_hash
 from database.session import get_db
+from models.billing import PaymentRequest, Subscription
 from models.planning import PlanningScenario
 from models.progress import Milestone, Project, Roadmap, Task
 from models.security import AccountToken, AuthSession, User, ValuationReport
@@ -30,7 +31,7 @@ from models.readiness import ReadinessItem, ReadinessSnapshot
 from models.valuation_lab import ValuationLabRun
 from models.valuation import StartupProfile, ValuationResult
 from services.account_tokens import PASSWORD_RESET, retire_all
-from routes.dependencies import SESSION_COOKIE, CurrentSession, CurrentUser, require_csrf, require_trusted_origin
+from routes.dependencies import SESSION_COOKIE, CurrentSession, CurrentUser, is_user_admin, require_csrf, require_trusted_origin
 
 router = APIRouter()
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -116,6 +117,9 @@ def _account(user: User) -> dict[str, Any]:
         "avatar_data_url": user.avatar_data_url,
         "created_at": user.created_at,
         "email_verified": user.email_verified_at is not None,
+        "is_admin": is_user_admin(user),
+        "current_plan": user.current_plan or "free",
+        "plan_expires_at": user.plan_expires_at,
         "preferences": _preferences(user).model_dump(),
     }
 
@@ -271,6 +275,14 @@ async def export_data(user: CurrentUser, db: DbSession) -> Response:
         "projects": await rows(Project),
         "milestones": await rows(Milestone),
         "tasks": await rows(Task),
+        "payment_requests": [
+            _row(r, "admin_note")
+            for r in (await db.scalars(select(PaymentRequest).where(PaymentRequest.user_id == user.id))).all()
+        ],
+        "subscriptions": [
+            _row(r)
+            for r in (await db.scalars(select(Subscription).where(Subscription.user_id == user.id))).all()
+        ],
     }
     return Response(content=json.dumps(payload, indent=2, default=str), media_type="application/json", headers={
         "Content-Disposition": 'attachment; filename="startup-valuation-export.json"',
@@ -318,6 +330,8 @@ async def delete_account(request: Request, payload: PasswordConfirm, response: R
     if not await run_in_threadpool(password_hash.verify, payload.password, user.password_hash):
         raise HTTPException(status_code=400, detail="Your password is incorrect.")
     await delete_workspace_data(db, user.id)
+    await db.execute(delete(Subscription).where(Subscription.user_id == user.id))
+    await db.execute(delete(PaymentRequest).where(PaymentRequest.user_id == user.id))
     await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
     await db.execute(delete(AccountToken).where(AccountToken.user_id == user.id))
     await db.delete(user)

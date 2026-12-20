@@ -245,3 +245,111 @@ async def notify_admin(message: EmailMessage) -> bool:
     except Exception as exc:  # noqa: BLE001 - last line of defence for a background task
         logger.error("Admin notice not sent: %s failed (%s).", message.kind, type(exc).__name__)
         return False
+
+
+# ─── Manual payment & subscription emails ───────────────────────────────────
+
+ADMIN_PAYMENT_SUBMITTED = "admin_payment_submitted"
+PAYMENT_APPROVED = "payment_approved"
+PAYMENT_REJECTED = "payment_rejected"
+
+
+def admin_payment_submitted_email(
+    to: str,
+    *,
+    payment_id: int,
+    user_name: str | None,
+    user_email: str,
+    plan: str,
+    billing_cycle: str,
+    amount_inr: int,
+    utr: str,
+    payment_date: str,
+) -> EmailMessage:
+    return _admin_message(
+        to,
+        ADMIN_PAYMENT_SUBMITTED,
+        subject=f"Manual payment submitted on Startup Valuation (payment #{payment_id})",
+        title="New manual payment awaiting review",
+        intro="A customer submitted a manual payment request for verification in the Admin Panel.",
+        rows=[
+            ("Payment ID", f"#{payment_id}"),
+            ("Customer", user_name or "Not provided"),
+            ("Email", user_email),
+            ("Plan", f"{plan.title()} ({billing_cycle})"),
+            ("Amount", f"INR {amount_inr:,}"),
+            ("UTR / Reference", utr),
+            ("Payment Date", payment_date),
+            ("Status", "Pending approval"),
+        ],
+    )
+
+
+def payment_approved_email(
+    to: str,
+    *,
+    user_name: str | None,
+    plan: str,
+    billing_cycle: str,
+    amount_inr: int,
+    utr: str,
+    starts_at: datetime | None,
+    expires_at: datetime | None,
+    subscription_status: str,
+    plan_url: str,
+) -> EmailMessage:
+    greeting = f"Hi {user_name}," if user_name else "Hello,"
+    if subscription_status == "scheduled":
+        lead = (
+            f"Your payment of INR {amount_inr:,} (UTR: {utr}) for the {plan.title()} ({billing_cycle}) plan "
+            f"has been verified and approved. Your {plan.title()} subscription is scheduled to begin on "
+            f"{_utc(starts_at)} after your current higher-tier plan ends."
+        )
+    else:
+        lead = (
+            f"Your payment of INR {amount_inr:,} (UTR: {utr}) for the {plan.title()} ({billing_cycle}) plan "
+            f"has been verified and approved. Your {plan.title()} plan is now active until {_utc(expires_at)}."
+        )
+    lines = [greeting, lead]
+    footer = "Thank you for using Startup Valuation. View your subscription history anytime in Settings → Plan."
+    return EmailMessage(
+        to=to,
+        kind=PAYMENT_APPROVED,
+        link=plan_url,
+        subject=f"Payment approved — {plan.title()} plan on Startup Valuation",
+        text="\n\n".join([*lines, plan_url, footer]),
+        html=_layout(f"{plan.title()} plan approved", lines, ("View my plan", plan_url), footer),
+    )
+
+
+def payment_rejected_email(
+    to: str,
+    *,
+    user_name: str | None,
+    plan: str,
+    billing_cycle: str,
+    amount_inr: int,
+    utr: str,
+    rejection_reason: str,
+    retry_url: str,
+) -> EmailMessage:
+    greeting = f"Hi {user_name}," if user_name else "Hello,"
+    lines = [
+        greeting,
+        (
+            f"We could not verify your payment of INR {amount_inr:,} (UTR: {utr}) for the "
+            f"{plan.title()} ({billing_cycle}) plan. Your subscription was not changed."
+        ),
+        f"Reason: {rejection_reason}",
+        "You may submit a corrected payment request with the updated reference or proof.",
+    ]
+    footer = "If you believe this is a mistake, reply to our support contact with your UTR."
+    return EmailMessage(
+        to=to,
+        kind=PAYMENT_REJECTED,
+        link=retry_url,
+        subject="Action needed: payment verification update",
+        text="\n\n".join([*lines, retry_url, footer]),
+        html=_layout("Payment could not be verified", lines, ("Submit corrected payment", retry_url), footer),
+    )
+

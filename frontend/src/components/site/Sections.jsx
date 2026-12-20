@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight, Calculator, Check, CircleDollarSign, Clock3, FileText, Layers,
   LineChart, ListChecks, Lock, Milestone, PieChart, ShieldCheck, Target,
 } from 'lucide-react'
+import { paymentsApi } from '@/services/api'
+import { formatInr } from '@/services/currency'
 
 function Heading({ eyebrow, title, children, center = false }) {
   return (
@@ -273,12 +275,26 @@ const PLANS = [
 
 export function Pricing() {
   const [billing, setBilling] = useState('monthly')
+  const [catalog, setCatalog] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    paymentsApi.plans()
+      .then(({ data }) => { if (active) setCatalog(data) })
+      .catch(() => { /* Keep default preview display if catalog is unavailable. */ })
+    return () => { active = false }
+  }, [])
+
+  const enabled = Boolean(catalog?.purchases_enabled)
+  const priceByKey = Object.fromEntries((catalog?.plans || []).map((p) => [p.plan, p]))
+
   return (
     <section id="pricing" className="lp-section">
       <div className="lp-container">
         <Heading eyebrow="Pricing" title="Simple plans. Honest about what is live." center>
-          Every working tool is free during the preview. Pro and Advisor are planned: prices are not set, checkout is not
-          enabled, and nothing is locked behind a paywall today.
+          {enabled
+            ? 'Every core tool works on Free. Pro and Advisor use manual UPI / bank verification — subscriptions activate after admin approval.'
+            : 'Every working tool is free during the preview. Pro and Advisor checkout opens once payment details are configured.'}
         </Heading>
         <div className="lp-toggle" role="group" aria-label="Billing period">
           {['monthly', 'annual'].map((period) => (
@@ -288,24 +304,52 @@ export function Pricing() {
           ))}
         </div>
         <div className="lp-plans">
-          {PLANS.map((plan) => (
-            <article key={plan.name} className={`lp-card lp-plan${plan.popular ? ' lp-plan--popular' : ''}`}>
-              {plan.popular && <span className="lp-plan__badge">Most requested</span>}
-              <h3>{plan.name}</h3>
-              <p className="lp-plan__blurb">{plan.blurb}</p>
-              <p className="lp-plan__price">{plan.price[billing]}{plan.live && <small>/{billing === 'monthly' ? 'month' : 'year'}</small>}</p>
-              <p className="lp-plan__period">{plan.live ? 'Free during preview' : billing === 'annual' ? 'Annual billing planned · not yet available' : 'Monthly billing planned · not yet available'}</p>
-              {plan.live
-                ? <Link className="lp-btn lp-btn--primary lp-btn--block" to="/signup">Start free <ArrowRight size={15} /></Link>
-                : <button type="button" className="lp-btn lp-btn--glass lp-btn--block" disabled>Upgrade — coming soon</button>}
-              <p className="lp-plan__label">Included tools</p>
-              <ul>{plan.tools.map((t) => <li key={t}><Check size={14} /> {t}</li>)}</ul>
-              <p className="lp-plan__label">Usage limits</p>
-              <ul className="lp-plan__limits">{plan.limits.map((t) => <li key={t}>{t}</li>)}</ul>
-            </article>
-          ))}
+          {PLANS.map((plan) => {
+            const planKey = plan.name.toLowerCase()
+            const serverPlan = priceByKey[planKey]
+            const showLivePrice = enabled && serverPlan
+            const displayPrice = showLivePrice
+              ? formatInr(billing === 'annual' ? serverPlan.annual_inr : serverPlan.monthly_inr)
+              : plan.price[billing]
+            return (
+              <article key={plan.name} className={`lp-card lp-plan${plan.popular ? ' lp-plan--popular' : ''}`}>
+                {plan.popular && <span className="lp-plan__badge">Most requested</span>}
+                <h3>{plan.name}</h3>
+                <p className="lp-plan__blurb">{plan.blurb}</p>
+                <p className="lp-plan__price">
+                  {displayPrice}
+                  {(plan.live || showLivePrice) && <small>/{billing === 'monthly' ? 'month' : 'year'}</small>}
+                </p>
+                <p className="lp-plan__period">
+                  {plan.live
+                    ? 'Free during preview'
+                    : showLivePrice
+                      ? 'Manual UPI / bank transfer · admin verified'
+                      : billing === 'annual' ? 'Annual billing planned · not yet available' : 'Monthly billing planned · not yet available'}
+                </p>
+                {plan.live ? (
+                  <Link className="lp-btn lp-btn--primary lp-btn--block" to="/signup">Start free <ArrowRight size={15} /></Link>
+                ) : showLivePrice ? (
+                  <Link className="lp-btn lp-btn--primary lp-btn--block" to={`/app/checkout?plan=${planKey}&billing=${billing}`}>
+                    Purchase {plan.name} <ArrowRight size={15} />
+                  </Link>
+                ) : (
+                  <button type="button" className="lp-btn lp-btn--glass lp-btn--block" disabled>Upgrade — coming soon</button>
+                )}
+                <p className="lp-plan__label">Included tools</p>
+                <ul>{plan.tools.map((t) => <li key={t}><Check size={14} /> {t}</li>)}</ul>
+                <p className="lp-plan__label">Usage limits</p>
+                <ul className="lp-plan__limits">{plan.limits.map((t) => <li key={t}>{t}</li>)}</ul>
+              </article>
+            )
+          })}
         </div>
-        <p className="lp-note lp-note--center"><Lock size={14} /> Payments are not enabled. Prices will be published here before anything is ever charged.</p>
+        <p className="lp-note lp-note--center">
+          <Lock size={14} />{' '}
+          {enabled
+            ? 'All paid subscriptions are manually verified by an administrator before activation.'
+            : 'Payments are not enabled yet. Configured prices will be enabled here before anything is charged.'}
+        </p>
       </div>
     </section>
   )

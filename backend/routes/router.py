@@ -7,7 +7,7 @@ Aggregates all versioned sub-routers.
 from fastapi import APIRouter
 
 from routes.endpoints import (
-    account, auth, companies, health, insights, overview, progress, readiness, reports, scenarios, valuation, valuation_lab,
+    account, admin_payments, auth, companies, health, insights, overview, payments, progress, readiness, reports, scenarios, valuation, valuation_lab,
 )
 
 api_router = APIRouter()
@@ -33,3 +33,7 @@ api_router.include_router(companies.router)
 api_router.include_router(valuation_lab.router)
 api_router.include_router(readiness.router)
 api_router.include_router(insights.router)
+
+# ── Manual payments & admin approval ─────────────────────────────────────────
+api_router.include_router(payments.router, prefix="/payments", tags=["Payments"])
+api_router.include_router(admin_payments.router, prefix="/admin", tags=["Admin Payments"])

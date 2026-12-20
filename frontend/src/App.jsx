@@ -24,6 +24,8 @@ import CapTable from '@/components/workspace/CapTable'
 import InvestorReadiness from '@/components/workspace/InvestorReadiness'
 import Reports from '@/components/workspace/Reports'
 import Settings from '@/components/workspace/Settings'
+import PaymentCheckout from '@/components/workspace/PaymentCheckout'
+import AdminPayments from '@/components/workspace/AdminPayments'
 import RoadmapLandingPage from '@/pages/RoadmapLandingPage'
 import RoadmapWizardPage from '@/pages/RoadmapWizardPage'
 import RoadmapWorkspacePage from '@/pages/RoadmapWorkspacePage'
@@ -109,6 +111,8 @@ export default function App() {
           <Route path="progress" element={<ProgressPage />} />
           <Route path="progress/:projectId" element={<ProgressPage />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="checkout" element={<PaymentCheckout />} />
+          <Route path="admin/payments" element={<AdminPayments />} />
         </Route>
         <Route path="/404"       element={<NotFoundPage />}  />
         <Route path="*"          element={<Navigate to="/404" replace />} />

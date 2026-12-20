@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, KeyRound, LogOut, MonitorSmartphone, Trash2, Upload, UserRound } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import { accountApi, saveBlob } from '@/services/api'
+import { accountApi, paymentsApi, saveBlob } from '@/services/api'
+import { formatInr } from '@/services/currency'
+import { planDisplayName, statusLabel } from '@/services/payments'
 import {
   applyTheme, CURRENCIES, DATE_FORMATS, formatDate, formatDateTime, fromServerPreferences, INDUSTRIES, STAGES,
   saveSettings, toServerPreferences, validateSettings,
@@ -308,23 +310,138 @@ function NotificationsSection() {
   )
 }
 
-function PlanSection() {
+function PlanSection({ dateFormat }) {
+  const { updateUser } = useAuth()
+  const [summary, setSummary] = useState(null)
+  const [error, setError] = useState('')
+  const [proofError, setProofError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    paymentsApi.mine()
+      .then(({ data }) => {
+        if (!active) return
+        setSummary(data)
+        updateUser({ current_plan: data.current_plan, plan_expires_at: data.plan_expires_at })
+      })
+      .catch((err) => { if (active) setError(err.message || 'Could not load subscription status.') })
+    return () => { active = false }
+  }, [updateUser])
+
+  async function openMyProof(item) {
+    setProofError('')
+    try {
+      const res = await paymentsApi.proofBlob(item.id)
+      saveBlob(res.data, item.proof_filename || `proof-${item.id}`)
+    } catch (err) {
+      setProofError(err.message || 'Could not download payment proof.')
+    }
+  }
+
+  const pendingPayment = summary?.payments?.find((p) => p.status === 'pending')
+  const latestRejected = summary?.payments?.find((p) => p.status === 'rejected')
+
   return (
-    <ToolCard title="Plan and billing" description="Billing is not available yet.">
-      <div className="settings-plan">
-        <div>
-          <span>Current plan</span>
-          <strong>Free (preview)</strong>
-          <small>Every working tool is included. No payment method is stored and nothing is charged.</small>
-        </div>
-        <div>
-          <span>Pro and Advisor</span>
-          <strong>Coming soon</strong>
-          <small>Prices are not set and checkout is not enabled. Paid features will be listed only once they work.</small>
-        </div>
-      </div>
-      <p className="settings-plan__link"><Link to="/#pricing">See the planned plans</Link></p>
-    </ToolCard>
+    <>
+      <ToolCard title="Plan and billing" description="Manage your subscription plan, renewal dates, and manual payment status.">
+        <ToolError>{error}</ToolError>
+        {!summary && !error && <p role="status">Loading plan details…</p>}
+        {summary && (
+          <>
+            <div className="settings-plan">
+              <div>
+                <span>Current plan</span>
+                <strong>{planDisplayName(summary.current_plan)}</strong>
+                <small>
+                  {summary.active_subscription
+                    ? `Active from ${formatDate(summary.active_subscription.starts_at, dateFormat)} until ${formatDate(summary.active_subscription.expires_at, dateFormat)}.`
+                    : 'Every working tool is included during preview. No payment method is stored.'}
+                </small>
+              </div>
+              <div>
+                <span>{summary.scheduled_subscription ? 'Scheduled next plan' : 'Upgrade options'}</span>
+                {summary.scheduled_subscription ? (
+                  <>
+                    <strong>{planDisplayName(summary.scheduled_subscription.plan)} ({summary.scheduled_subscription.billing_cycle})</strong>
+                    <small>
+                      Starts {formatDate(summary.scheduled_subscription.starts_at, dateFormat)} through {formatDate(summary.scheduled_subscription.expires_at, dateFormat)}.
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{summary.purchases_enabled ? 'Pro & Advisor available' : 'Coming soon'}</strong>
+                    <small>
+                      {summary.purchases_enabled
+                        ? 'Pay via UPI or bank transfer. Plans activate after manual admin approval.'
+                        : 'Manual checkout opens once the administrator configures payment details.'}
+                    </small>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {pendingPayment && (
+              <ToolNotice tone="warning">
+                <strong>Pending Approval:</strong> Payment #{pendingPayment.id} for {planDisplayName(pendingPayment.plan)} ({pendingPayment.billing_cycle}) —{' '}
+                {formatInr(pendingPayment.amount_inr)}, UTR {pendingPayment.utr} — is awaiting administrator verification. Your plan is not active yet.
+              </ToolNotice>
+            )}
+
+            {!pendingPayment && latestRejected && summary.current_plan === 'free' && (
+              <ToolNotice tone="warning">
+                <strong>Last payment rejected:</strong> {latestRejected.rejection_reason}{' '}
+                {summary.purchases_enabled && (
+                  <Link to={`/app/checkout?plan=${latestRejected.plan}&billing=${latestRejected.billing_cycle}`}>
+                    Submit a corrected payment
+                  </Link>
+                )}
+              </ToolNotice>
+            )}
+
+            <div className="scenario-save-row" style={{ marginTop: 14 }}>
+              {summary.purchases_enabled ? (
+                <>
+                  <Link to="/app/checkout?plan=pro&billing=monthly" className="workspace-tool-action">Purchase Pro</Link>
+                  <Link to="/app/checkout?plan=advisor&billing=monthly" className="workspace-secondary-button">Purchase Advisor</Link>
+                </>
+              ) : (
+                <Link to="/#pricing" className="workspace-secondary-button">See planned plans</Link>
+              )}
+            </div>
+          </>
+        )}
+      </ToolCard>
+
+      {summary && summary.payments.length > 0 && (
+        <ToolCard title="Payment history" description="All manual payment requests submitted from your account.">
+          <ToolError>{proofError}</ToolError>
+          <div className="pay-admin-list">
+            {summary.payments.map((item) => (
+              <article key={item.id} className="pay-history-row">
+                <div>
+                  <span className={`pay-status-badge pay-status-badge--${item.status}`}>{statusLabel(item.status)}</span>
+                  <strong>{planDisplayName(item.plan)} ({item.billing_cycle}) · {formatInr(item.amount_inr)}</strong>
+                  <small>UTR: {item.utr} · Paid {formatDate(item.payment_date, dateFormat)} · Submitted {formatDateTime(item.created_at, dateFormat)}</small>
+                  {item.rejection_reason && <p className="pay-admin-reason"><strong>Reason:</strong> {item.rejection_reason}</p>}
+                </div>
+                <div className="scenario-save-row">
+                  {item.proof_filename && (
+                    <button type="button" className="workspace-secondary-button" onClick={() => openMyProof(item)}>
+                      <Download size={14} /> Proof
+                    </button>
+                  )}
+                  {item.status === 'rejected' && summary.purchases_enabled && (
+                    <Link to={`/app/checkout?plan=${item.plan}&billing=${item.billing_cycle}`} className="workspace-secondary-button">
+                      Resubmit
+                    </Link>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </ToolCard>
+      )}
+    </>
   )
 }
 
@@ -343,10 +460,13 @@ function PrivacySection() {
 }
 
 export default function Settings() {
+  const [searchParams] = useSearchParams()
+  const requestedSection = searchParams.get('section')
+  const validSection = SECTIONS.some(([id]) => id === requestedSection) ? requestedSection : 'account'
   const [account, setAccount] = useState(null)
   const [settings, setSettings] = useState(null)
   const [loadError, setLoadError] = useState('')
-  const [section, setSection] = useState('account')
+  const [section, setSection] = useState(validSection)
   const [saveState, runSave, setSaveState] = useAction()
 
   useEffect(() => {
@@ -391,7 +511,7 @@ export default function Settings() {
           {section === 'workspace' && <WorkspaceSection settings={settings} setSettings={setSettings} onSave={save} state={saveState} insights={account?.preferences?.insights} />}
           {section === 'security' && <SecuritySection dateFormat={dateFormat} />}
           {section === 'notifications' && <NotificationsSection />}
-          {section === 'plan' && <PlanSection />}
+          {section === 'plan' && <PlanSection dateFormat={dateFormat} />}
           {section === 'privacy' && <PrivacySection />}
         </>
       )}

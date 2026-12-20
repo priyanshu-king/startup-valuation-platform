@@ -25,6 +25,9 @@ api.interceptors.request.use(
     if (['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase()) && csrfToken) {
       config.headers['X-CSRF-Token'] = csrfToken
     }
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      delete config.headers['Content-Type']
+    }
     return config
   },
   (error) => Promise.reject(error),
@@ -190,6 +193,29 @@ export const readinessApi = {
 export const overviewApi = {
   get: (month) => api.get('/overview', { params: { today: localToday(), ...(month ? { month } : {}) } }),
   startups: () => api.get('/startups'),
+}
+
+/** Manual payments and user subscription history. */
+export const paymentsApi = {
+  plans: () => api.get('/payments/plans'),
+  instructions: () => api.get('/payments/instructions'),
+  qrBlob: () => api.get('/payments/qr', { responseType: 'blob' }),
+  submit: (formData) => api.post('/payments/submit', formData, { timeout: 60_000 }),
+  mine: () => api.get('/payments/mine'),
+  proofBlob: (id) => api.get(`/payments/${id}/proof`, { responseType: 'blob' }),
+}
+
+/** Administrator manual payment review and configuration. */
+export const adminPaymentsApi = {
+  list: (status = 'all') => api.get('/admin/payments', { params: { status } }),
+  proofBlob: (id) => api.get(`/admin/payments/${id}/proof`, { responseType: 'blob' }),
+  approve: (id, admin_note) => api.post(`/admin/payments/${id}/approve`, { admin_note }),
+  reject: (id, rejection_reason, admin_note) => api.post(`/admin/payments/${id}/reject`, { rejection_reason, admin_note }),
+  updateNote: (id, admin_note) => api.patch(`/admin/payments/${id}/note`, { admin_note }),
+  getSettings: () => api.get('/admin/payment-settings'),
+  updateSettings: (payload) => api.put('/admin/payment-settings', payload),
+  uploadQr: (formData) => api.put('/admin/payment-settings/qr', formData, { timeout: 60_000 }),
+  deleteQr: () => api.delete('/admin/payment-settings/qr'),
 }
 
 /** Trigger a browser download for a Blob returned by the API. */

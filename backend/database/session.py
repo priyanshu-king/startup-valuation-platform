@@ -159,6 +159,12 @@ def _literal_default(column, dialect) -> str | None:
     arg = getattr(default, "arg", None)
     if isinstance(arg, str):
         return "'" + arg.replace("'", "''") + "'"
+    if arg is not None and arg.__class__.__name__ in {"False_", "True_"}:
+        return "FALSE" if arg.__class__.__name__ == "False_" else "TRUE"
+    if isinstance(arg, bool):
+        return "TRUE" if arg else "FALSE"
+    if isinstance(arg, (int, float)):
+        return str(arg)
     return None
 
 
@@ -274,7 +280,7 @@ async def get_db() -> AsyncSession:  # type: ignore[override]
 
 # Latest Alembic revision this build expects. tests/test_phase4b_ops.py keeps it in step
 # with backend/alembic/versions.
-EXPECTED_MIGRATION = "20261215_01"
+EXPECTED_MIGRATION = "20261220_01"
 _SCHEMA_CHECK_SECONDS = 300
 _schema_checked_at: float | None = None
 _schema_cache: dict = {}

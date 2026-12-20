@@ -11,9 +11,11 @@ from models.planning import PlanningScenario  # noqa: F401
 from models.progress import Milestone, Project, Roadmap, Task  # noqa: F401
 from models.valuation_lab import ValuationLabRun  # noqa: F401
 from models.readiness import ReadinessItem, ReadinessSnapshot  # noqa: F401
+from models.billing import PaymentProof, PaymentRequest, PaymentSettings, Subscription  # noqa: F401
 
 __all__ = [
     "Base", "TimestampMixin", "Company", "StartupProfile", "ValuationResult",
     "AccountToken", "AuthSession", "RateLimitBucket", "User", "ValuationReport", "PlanningScenario", "Roadmap", "Project", "Milestone", "Task", "ValuationLabRun",
     "ReadinessItem", "ReadinessSnapshot",
+    "PaymentSettings", "PaymentRequest", "PaymentProof", "Subscription",
 ]

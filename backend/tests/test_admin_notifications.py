@@ -392,8 +392,13 @@ async def test_registration_response_shape_is_unchanged(signed_in, monkeypatch):
     assert response.status_code == 201
     body = response.json()
     assert set(body) == {"user", "csrf_token"}
-    assert set(body["user"]) == {"id", "email", "display_name", "created_at", "email_verified_at", "email_verified"}
+    assert set(body["user"]) == {
+        "id", "email", "display_name", "created_at", "email_verified_at", "email_verified",
+        "is_admin", "current_plan", "plan_expires_at",
+    }
     assert body["user"]["display_name"] == "Shape"
+    assert body["user"]["is_admin"] is False
+    assert body["user"]["current_plan"] == "free"
 
 
 def _production(**overrides):

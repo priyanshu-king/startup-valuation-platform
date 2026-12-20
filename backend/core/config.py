@@ -88,6 +88,9 @@ class Settings(BaseSettings):
     # tokens or session data. Each kind is capped per hour; extra notices are skipped and logged.
     ADMIN_NOTIFICATION_EMAIL: str = ""
     ADMIN_NOTIFICATIONS_PER_HOUR: int = 20
+    # Explicit comma-separated emails granted administrator privileges (in addition
+    # to users.is_admin = true in the database). ADMIN_NOTIFICATION_EMAIL never grants access.
+    ADMIN_EMAILS: str = ""
 
     # ── Rate limiting and client IP (Phase 4A) ─────────────
     RATE_LIMIT_ENABLED: bool = True
@@ -116,6 +119,10 @@ class Settings(BaseSettings):
     @property
     def email_verification_required(self) -> bool:
         return False
+
+    @property
+    def admin_emails_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.ADMIN_EMAILS.split(",") if e.strip()}
 
     @property
     def app_base_url(self) -> str:
