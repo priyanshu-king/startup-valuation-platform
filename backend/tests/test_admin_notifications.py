@@ -96,31 +96,31 @@ def mock_resend(monkeypatch, handler):
 @pytest.mark.asyncio
 async def test_registration_notice_has_the_required_details(signed_in, production_like):
     response = await register("Founder@Example.com", name="  Ada   Lovelace ")
-    assert response.status_code == 202, response.text
+    assert response.status_code == 201, response.text
     async with signed_in.sessions() as db:
         user = await db.scalar(select(User).where(User.email == "founder@example.com"))
     assert user.display_name == "Ada Lovelace"
     [notice] = mails("admin_registration", ADMIN)
     assert notice.subject == f"New registration on Startup Valuation (user #{user.id})"
     for expected in (f"User ID: {user.id}", "Name: Ada Lovelace", "Email: founder@example.com",
-                     "Verification status: Not verified yet (confirmation email sent)",
-                     "Verification required to sign in: Yes"):
+                     "Verification status: Not required",
+                     "Verification required to sign in: No"):
         assert expected in notice.text
     assert "Registered: " in notice.text and notice.text.split("Registered: ", 1)[1].split("\n")[0].endswith(" UTC")
     assert "founder@example.com" in notice.html and "Ada Lovelace" in notice.html
     assert notice.link is None
-    assert len(mails("verify_email", "founder@example.com")) == 1      # the user's own email is unchanged
+    assert mails("verify_email", "founder@example.com") == []
 
 
 @pytest.mark.asyncio
-async def test_notices_never_contain_passwords_hashes_tokens_or_session_data(signed_in, production_like, monkeypatch):
-    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", False)   # so registration also opens a session
+async def test_notices_never_contain_passwords_hashes_tokens_or_session_data(signed_in, production_like):
     async with anon() as client:
         response = await client.post("/api/auth/register", json={
             "email": "secret@example.com", "password": PASSWORD, "display_name": "Grace"})
         assert response.status_code == 201
         cookie = client.cookies.get("valuation_session")
         csrf = response.json()["csrf_token"]
+        assert (await client.post("/api/auth/verify-email/resend", json={"email": "secret@example.com"})).status_code == 202
         raw_token = token_from(mails("verify_email")[0])
         confirmed = await client.post("/api/auth/verify-email/confirm", json={"token": raw_token})
         assert confirmed.status_code == 200
@@ -182,9 +182,9 @@ async def test_existing_account_attempt_sends_no_admin_notice(signed_in, product
     await register("taken@example.com", name="First")
     email_service.OUTBOX.clear()
     again = await register("taken@example.com", name="Somebody else")
-    assert again.status_code == 202
+    assert again.status_code == 409
     assert mails("admin_registration") == []
-    assert len(mails("account_exists", "taken@example.com")) == 1
+    assert mails("account_exists", "taken@example.com") == []
     async with signed_in.sessions() as db:
         user = await db.scalar(select(User).where(User.email == "taken@example.com"))
     assert user.display_name == "First"                               # a second attempt cannot rename an account
@@ -194,9 +194,7 @@ async def test_existing_account_attempt_sends_no_admin_notice(signed_in, product
 async def test_notices_are_off_when_no_admin_address_is_set(signed_in, monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     assert settings.ADMIN_NOTIFICATION_EMAIL == ""
-    assert (await register("quiet@example.com", name="Q")).status_code == 202
-    async with anon() as client:
-        await client.post("/api/auth/verify-email/confirm", json={"token": token_from(mails("verify_email")[0])})
+    assert (await register("quiet@example.com", name="Q")).status_code == 201
     assert mails("admin_registration") == [] and mails("admin_email_verified") == []
     async with signed_in.sessions() as db:                             # and no cap bucket is used
         keys = (await db.scalars(select(RateLimitBucket.key))).all()
@@ -208,8 +206,9 @@ async def test_notices_are_off_when_no_admin_address_is_set(signed_in, monkeypat
 @pytest.mark.asyncio
 async def test_verification_notice_is_sent_once(signed_in, production_like):
     await register("verify@example.com", name="Vera")
-    raw = token_from(mails("verify_email")[0])
     async with anon() as client:
+        assert (await client.post("/api/auth/verify-email/resend", json={"email": "verify@example.com"})).status_code == 202
+        raw = token_from(mails("verify_email")[0])
         assert (await client.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 200
         assert (await client.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 400
         resent = await client.post("/api/auth/verify-email/resend", json={"email": "verify@example.com"})
@@ -254,7 +253,7 @@ async def test_resend_success_sends_the_notice_to_the_admin(signed_in, productio
 
     mock_resend(monkeypatch, handler)
     caplog.set_level(logging.DEBUG)
-    assert (await register("sent@example.com", name="Sam")).status_code == 202
+    assert (await register("sent@example.com", name="Sam")).status_code == 201
     import json
     bodies = [json.loads(r.content) for r in seen]
     admin = [b for b in bodies if b["to"] == [ADMIN]]
@@ -277,7 +276,7 @@ async def test_resend_failure_never_blocks_registration_or_leaks(signed_in, prod
     mock_resend(monkeypatch, handler)
     caplog.set_level(logging.DEBUG)
     response = await register("fails@example.com", name="Fay")
-    assert response.status_code == 202
+    assert response.status_code == 201
     async with signed_in.sessions() as db:
         assert await db.scalar(select(User).where(User.email == "fails@example.com")) is not None
     logs = app_logs(caplog)
@@ -294,7 +293,7 @@ async def test_missing_resend_configuration_skips_the_notice_safely(signed_in, p
     mock_resend(monkeypatch, lambda request: pytest.fail("no request may be sent"))
     monkeypatch.setattr(settings, missing, SecretStr("") if missing == "RESEND_API_KEY" else "")
     caplog.set_level(logging.DEBUG)
-    assert (await register("unconfigured@example.com")).status_code == 202
+    assert (await register("unconfigured@example.com")).status_code == 201
     assert "RESEND_API_KEY or EMAIL_FROM is not configured" in app_logs(caplog)
     assert "unconfigured@example.com" not in app_logs(caplog)
     assert RESEND_KEY not in caplog.text
@@ -319,7 +318,7 @@ async def test_unexpected_errors_in_the_notice_are_contained(monkeypatch, caplog
 async def test_development_log_provider_never_logs_the_users_address(signed_in, production_like, monkeypatch, caplog):
     monkeypatch.setattr(settings, "EMAIL_PROVIDER", "log")
     caplog.set_level(logging.DEBUG)
-    assert (await register("devlog@example.com", name="Dev")).status_code == 202
+    assert (await register("devlog@example.com", name="Dev")).status_code == 201
     logs = app_logs(caplog)
     assert "New registration on Startup Valuation (user #" in logs
     assert "admin_registration to o***@example.org" in logs              # masked, as for every email
@@ -333,16 +332,15 @@ async def test_registration_notices_are_capped_per_hour(signed_in, production_li
     monkeypatch.setattr(settings, "ADMIN_NOTIFICATIONS_PER_HOUR", 3)
     caplog.set_level(logging.WARNING)
     for n in range(5):
-        assert (await register(f"burst{n}@example.com")).status_code == 202
+        assert (await register(f"burst{n}@example.com")).status_code == 201
     assert len(mails("admin_registration")) == 3
-    assert len(mails("verify_email")) == 5                             # users are never affected
     assert app_logs(caplog).count("Admin registration notice skipped") == 2
     assert "limit of 3 per hour reached" in app_logs(caplog)
     assert "burst" not in app_logs(caplog)                                 # user IDs only, never addresses
 
     from core import rate_limit                                        # the next hour starts a new window
     monkeypatch.setattr(rate_limit, "_clock", lambda: 1_800_000_450.0 + 3600)
-    assert (await register("nexthour@example.com")).status_code == 202
+    assert (await register("nexthour@example.com")).status_code == 201
     assert len(mails("admin_registration")) == 4
 
 
@@ -352,8 +350,9 @@ async def test_the_default_cap_is_twenty_and_verification_notices_have_their_own
     for n in range(21):
         await register(f"many{n}@example.com")
     assert len(mails("admin_registration")) == 20
-    raw = token_from(mails("verify_email", "many0@example.com")[0])
     async with anon() as client:
+        assert (await client.post("/api/auth/verify-email/resend", json={"email": "many0@example.com"})).status_code == 202
+        raw = token_from(mails("verify_email", "many0@example.com")[0])
         assert (await client.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 200
     assert len(mails("admin_email_verified")) == 1                    # a full registration cap does not block it
 

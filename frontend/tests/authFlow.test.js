@@ -70,14 +70,15 @@ test('createApiError handles login errors for invalid creds, unverified, network
   assert.match(server.message, /abc123/)
 })
 
-test('AuthPage renders expected Sign in / Sign up switch copy and handles failed email delivery honestly', () => {
+test('AuthPage renders expected Sign in / Sign up switch copy without mandatory verification UI', () => {
   const authPageSource = readFileSync(join(__dirname, '../src/pages/AuthPage.jsx'), 'utf8')
   const authContextSource = readFileSync(join(__dirname, '../src/contexts/AuthContext.jsx'), 'utf8')
 
   assert.match(authPageSource, /Already have an account\?/)
   assert.match(authPageSource, /Don't have an account\?/)
   assert.match(authPageSource, /Create one/)
-  assert.match(authPageSource, /result\.emailSent === false/)
-  assert.match(authPageSource, /setError\(result\.message\)/)
-  assert.match(authContextSource, /emailSent:\s*data\.email_sent !== false/)
+  assert.doesNotMatch(authPageSource, /Resend verification email/)
+  assert.doesNotMatch(authPageSource, /email_not_verified/)
+  assert.doesNotMatch(authPageSource, /confirm your address before you sign in/)
+  assert.doesNotMatch(authContextSource, /verification_required/)
 })

@@ -50,11 +50,7 @@ export function AuthProvider({ children }) {
   const clearError = useCallback(() => setError(''), [])
 
   const login = useCallback(async (credentials, register = false) => {
-    const { data } = await (register ? authApi.register(credentials) : authApi.login(credentials))
-    // Where email verification is required, registering does not sign in yet.
-    if (data?.verification_required) {
-      return { pending: true, message: data.message, emailSent: data.email_sent !== false }
-    }
+    await (register ? authApi.register(credentials) : authApi.login(credentials))
     // Verify the browser actually persisted and sent back the HttpOnly session cookie
     // before marking the user signed in, so protected routes cannot bounce back to /login.
     const { data: sessionCheck } = await authApi.session()

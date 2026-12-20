@@ -169,8 +169,9 @@ async def test_a_newer_reset_link_retires_the_older_one(signed_in):
 @pytest.mark.asyncio
 async def test_reset_and_verification_tokens_are_not_interchangeable(signed_in):
     await signed_in(email="purpose@example.com")
-    verify_raw = token_from(mails("verify_email", "purpose@example.com")[0])
     async with anon() as client:
+        await client.post("/api/auth/verify-email/resend", json={"email": "purpose@example.com"})
+        verify_raw = token_from(mails("verify_email", "purpose@example.com")[0])
         await client.post("/api/auth/password-reset/request", json={"email": "purpose@example.com"})
         reset_raw = token_from(mails("password_reset")[0])
         assert (await client.post("/api/auth/password-reset/confirm", json={"token": verify_raw, "password": NEW_PASSWORD})).status_code == 400
@@ -205,10 +206,12 @@ async def test_changing_password_retires_outstanding_reset_links(signed_in):
 # ── Email verification ─────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_registration_sends_a_verification_link_that_confirms_once(signed_in):
+async def test_optional_verification_link_confirms_once(signed_in):
     client = await signed_in(email="verify@example.com")
-    raw = token_from(mails("verify_email", "verify@example.com")[0])
+    assert mails("verify_email", "verify@example.com") == []
     async with anon() as other:
+        assert (await other.post("/api/auth/verify-email/resend", json={"email": "verify@example.com"})).status_code == 202
+        raw = token_from(mails("verify_email", "verify@example.com")[0])
         assert (await other.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 200
         assert (await other.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 400
     me = (await client.get("/api/auth/me")).json()["user"]
@@ -233,53 +236,49 @@ async def test_resend_is_generic_and_capped_per_address(signed_in):
 
 
 @pytest.mark.asyncio
-async def test_required_mode_blocks_unverified_sign_in_until_confirmed(signed_in, monkeypatch):
+async def test_signup_and_login_work_immediately_even_with_legacy_env_flag(signed_in, monkeypatch):
     await signed_in()                                    # installs the test database
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     created = await register("founder@example.com")
-    assert created.status_code == 202 and created.json()["verification_required"] is True
-    assert "set-cookie" not in created.headers
-    blocked = await login("founder@example.com")
-    assert blocked.status_code == 403 and blocked.json()["detail"]["code"] == "email_not_verified"
-    raw = token_from(mails("verify_email", "founder@example.com")[0])
-    async with anon() as client:
-        assert (await client.post("/api/auth/verify-email/confirm", json={"token": raw})).status_code == 200
-    assert (await login("founder@example.com")).status_code == 200
+    assert created.status_code == 201 and "set-cookie" in created.headers
+    assert mails("verify_email", "founder@example.com") == []
+    signed_in_again = await login("founder@example.com")
+    assert signed_in_again.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_required_mode_duplicate_registration_reveals_nothing_and_notifies_owner(signed_in, monkeypatch):
+async def test_duplicate_registration_returns_409_even_with_legacy_env_flag(signed_in, monkeypatch):
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     first = await register("taken@example.com")
     second = await register("taken@example.com", "a-different-password-1")
-    assert first.status_code == second.status_code == 202
-    assert first.json() == second.json()
-    assert len(mails("account_exists", "taken@example.com")) == 1
-    assert len(mails("verify_email", "taken@example.com")) == 1   # the second attempt gets no verification link
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert "set-cookie" not in second.headers
+    assert mails("verify_email", "taken@example.com") == []
 
 
 @pytest.mark.asyncio
-async def test_owner_reclaims_an_address_someone_else_registered(signed_in, monkeypatch):
-    """Someone registers the owner's address; the owner resets the password from their inbox."""
+async def test_password_reset_revokes_previous_password_and_allows_sign_in(signed_in, monkeypatch):
+    """Owner resets the password from their inbox; old password stops working."""
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
-    await register("victim@example.com", "squatter-password-1")
+    await register("victim@example.com", "old-password-value-1")
     async with anon() as client:
         await client.post("/api/auth/password-reset/request", json={"email": "victim@example.com"})
         raw = token_from(mails("password_reset", "victim@example.com")[0])
         assert (await client.post("/api/auth/password-reset/confirm", json={"token": raw, "password": NEW_PASSWORD})).status_code == 200
-    assert (await login("victim@example.com", "squatter-password-1")).status_code == 401
+    assert (await login("victim@example.com", "old-password-value-1")).status_code == 401
     assert (await login("victim@example.com", NEW_PASSWORD)).status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_required_mode_refuses_existing_sessions_of_unverified_accounts(signed_in, monkeypatch):
-    client = await signed_in(email="before@example.com")       # created while verification was optional
+async def test_existing_sessions_of_unverified_accounts_stay_valid(signed_in, monkeypatch):
+    client = await signed_in(email="before@example.com")
     assert (await client.get("/api/auth/me")).status_code == 200
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
-    assert (await client.get("/api/auth/me")).status_code == 401
-    assert (await client.get("/api/auth/session")).json() == {"authenticated": False}
+    assert (await client.get("/api/auth/me")).status_code == 200
+    assert (await client.get("/api/auth/session")).json()["authenticated"] is True
 
 
 # ── Shared rate limiting and client IP ─────────────────────────────────────
@@ -492,6 +491,8 @@ async def test_logout_ends_the_session_on_the_server(signed_in):
 async def test_cleanup_removes_only_dead_rows(signed_in):
     live = await signed_in(email="live@example.com")
     await signed_in(email="dead@example.com")
+    async with anon() as client:
+        await client.post("/api/auth/password-reset/request", json={"email": "dead@example.com"})
     from services.session_cleanup import purge_expired
     now = datetime.now(timezone.utc)
     async with signed_in.sessions() as db:
@@ -550,7 +551,7 @@ PROD = {"ENVIRONMENT": "production", "DEBUG": False, "CORS_ORIGINS": "https://ap
 
 @pytest.mark.parametrize("change", [
     {"EMAIL_PROVIDER": "log"}, {"RESEND_API_KEY": ""}, {"EMAIL_FROM": ""}, {"APP_BASE_URL": "http://app.example.com"},
-    {"EMAIL_VERIFICATION_REQUIRED": False}, {"CLIENT_IP_HEADER": ""}, {"RATE_LIMIT_ENABLED": False},
+    {"CLIENT_IP_HEADER": ""}, {"RATE_LIMIT_ENABLED": False},
 ])
 def test_production_refuses_unsafe_account_settings(change):
     from pydantic import ValidationError
@@ -558,9 +559,10 @@ def test_production_refuses_unsafe_account_settings(change):
         Settings(**{**PROD, **change})
 
 
-def test_production_defaults_require_verification_and_token_lifetimes_are_bounded():
+def test_verification_is_disabled_and_token_lifetimes_are_bounded():
     from pydantic import ValidationError
-    assert Settings(**PROD).email_verification_required is True
+    assert Settings(**PROD).email_verification_required is False
+    assert Settings(**{**PROD, "EMAIL_VERIFICATION_REQUIRED": True}).email_verification_required is False
     assert Settings(ENVIRONMENT="development").email_verification_required is False
     for minutes in (29, 61):
         with pytest.raises(ValidationError):

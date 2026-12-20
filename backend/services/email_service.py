@@ -197,7 +197,11 @@ def _admin_message(to: str, kind: str, subject: str, title: str, intro: str,
 def admin_registration_email(to: str, *, user_id: int, email: str, name: str | None,
                              registered_at: datetime | None, verified: bool,
                              verification_required: bool) -> EmailMessage:
-    status = "Verified" if verified else "Not verified yet (confirmation email sent)"
+    status = (
+        "Verified"
+        if verified
+        else ("Not verified yet (confirmation email sent)" if verification_required else "Not required")
+    )
     return _admin_message(
         to, ADMIN_REGISTRATION,
         subject=f"New registration on Startup Valuation (user #{user_id})",

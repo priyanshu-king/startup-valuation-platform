@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, KeyRound, LogOut, MonitorSmartphone, Trash2, Upload, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import { accountApi, authApi, saveBlob } from '@/services/api'
+import { accountApi, saveBlob } from '@/services/api'
 import {
   applyTheme, CURRENCIES, DATE_FORMATS, formatDate, formatDateTime, fromServerPreferences, INDUSTRIES, STAGES,
   saveSettings, toServerPreferences, validateSettings,
@@ -115,37 +115,10 @@ function AccountSection({ account, setAccount, dateFormat }) {
           <Field id="settings-email" label="Email"><input id="settings-email" value={account.email} readOnly /></Field>
         </div>
         <p className="scenario-empty">Member since {formatDate(account.created_at, dateFormat)} · account #{account.id}</p>
-        <EmailVerificationStatus account={account} />
         <Status {...state} />
         <button type="submit" className="workspace-tool-action" disabled={state.busy || name === (account.display_name || '')}>Save name</button>
       </form>
     </ToolCard>
-  )
-}
-
-function EmailVerificationStatus({ account }) {
-  const [state, setState] = useState({ busy: false, message: '', error: '' })
-  if (account.email_verified) return <p className="scenario-empty">Email address confirmed.</p>
-  async function resend() {
-    setState({ busy: true, message: '', error: '' })
-    try {
-      const { data } = await authApi.resendVerification(account.email)
-      setState({ busy: false, message: data.message, error: '' })
-    } catch (requestError) {
-      setState({ busy: false, message: '', error: requestError.message || 'Could not send the link.' })
-    }
-  }
-  return (
-    <div className="settings-verify">
-      <p className="scenario-empty">
-        Email address not confirmed yet.{' '}
-        <button type="button" className="workspace-link-button" onClick={resend} disabled={state.busy}>
-          {state.busy ? 'Sending…' : 'Send a verification link'}
-        </button>
-      </p>
-      {state.message && <ToolNotice>{state.message}</ToolNotice>}
-      <ToolError>{state.error}</ToolError>
-    </div>
   )
 }
 
@@ -328,7 +301,7 @@ function NotificationsSection() {
   return (
     <ToolCard title="Notifications" description="Not available yet.">
       <div className="settings-privacy">
-        <p>Startup Valuation sends only account emails — confirming your address and resetting your password — and no reminders or push notifications yet, so there is nothing to switch on or off here. Deadlines and overdue tasks are shown on your Overview and in the Progress tracker instead.</p>
+        <p>Startup Valuation sends only essential account emails (such as password resets) and no reminders or push notifications yet, so there is nothing to switch on or off here. Deadlines and overdue tasks are shown on your Overview and in the Progress tracker instead.</p>
         <p>When reminders are added, this section will let you choose them. Nothing will be sent before you opt in.</p>
       </div>
     </ToolCard>

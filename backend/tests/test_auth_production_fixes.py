@@ -43,7 +43,7 @@ def _memory_mail(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_verified_account_login_and_session_persistence(signed_in, monkeypatch):
+async def test_immediate_signup_creates_session_even_if_legacy_env_flag_is_set(signed_in, monkeypatch):
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
@@ -55,70 +55,87 @@ async def test_verified_account_login_and_session_persistence(signed_in, monkeyp
             "password": PASSWORD,
             "display_name": "  Verified   Founder  ",
         })
-        assert reg.status_code == 202, reg.text
-        assert "set-cookie" not in reg.headers
-        verify_mail = [
-            m for m in email_service.OUTBOX
-            if m.kind == "verify_email" and m.to == "verified.founder@example.com"
-        ]
-        assert len(verify_mail) == 1
+        assert reg.status_code == 201, reg.text
+        cookie = reg.headers["set-cookie"].lower()
+        assert "valuation_session=" in cookie
+        assert "httponly" in cookie
+        assert "samesite=strict" in cookie
+        assert "path=/api" in cookie
+        assert "secure" in cookie
+        assert [m for m in email_service.OUTBOX if m.kind == "verify_email"] == []
 
-        confirm = await client.post("/api/auth/verify-email/confirm", json={"token": _token_from(verify_mail[0])})
-        assert confirm.status_code == 200, confirm.text
+        session = await client.get("/api/auth/session")
+        assert session.status_code == 200
+        assert session.json()["authenticated"] is True
+        assert session.json()["user"]["display_name"] == "Verified Founder"
+        assert session.json()["user"]["email_verified"] is False
+
+        me = await client.get("/api/auth/me")
+        assert me.status_code == 200
+        assert me.json()["user"]["email"] == "verified.founder@example.com"
+
+        account = await client.get("/api/account")
+        assert account.status_code == 200
+
+        csrf = reg.json()["csrf_token"]
+        assert (await client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})).status_code == 204
 
         login = await client.post("/api/auth/login", json={
             "email": "VERIFIED.FOUNDER@example.com",
             "password": PASSWORD,
         })
         assert login.status_code == 200, login.text
-        cookie = login.headers["set-cookie"].lower()
-        assert "valuation_session=" in cookie
-        assert "httponly" in cookie
-        assert "samesite=strict" in cookie
-        assert "path=/api" in cookie
-        assert "secure" in cookie
-
-        session = await client.get("/api/auth/session")
-        assert session.status_code == 200
-        assert session.json()["authenticated"] is True
-        assert session.json()["user"]["display_name"] == "Verified Founder"
-        assert session.json()["user"]["email_verified"] is True
-
-        me = await client.get("/api/auth/me")
-        assert me.status_code == 200
-        assert me.json()["user"]["email"] == "verified.founder@example.com"
+        assert (await client.get("/api/auth/me")).status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_unverified_account_login_blocked_and_can_resend(signed_in, monkeypatch):
-    await signed_in()
+async def test_existing_unverified_account_can_sign_in_immediately(signed_in, monkeypatch):
+    await signed_in(email="unverified.founder@example.com", password=PASSWORD)
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
-    # Use https:// so httpx sends back the Secure cookie issued when ENVIRONMENT=production.
+    async with signed_in.sessions() as db:
+        user = await db.scalar(select(User).where(User.email == "unverified.founder@example.com"))
+        user.email_verified_at = None
+        await db.commit()
+
     async with _anon(base_url="https://test") as client:
-        reg = await client.post("/api/auth/register", json={
-            "email": "unverified.founder@example.com",
-            "password": PASSWORD,
-            "display_name": "Unverified Founder",
-        })
-        assert reg.status_code == 202, reg.text
-        email_service.OUTBOX.clear()
-
         login = await client.post("/api/auth/login", json={
             "email": "unverified.founder@example.com",
             "password": PASSWORD,
         })
-        assert login.status_code == 403
-        assert login.json()["detail"]["code"] == "email_not_verified"
-        assert "set-cookie" not in login.headers
+        assert login.status_code == 200, login.text
+        assert "valuation_session=" in login.headers["set-cookie"].lower()
+        assert (await client.get("/api/auth/me")).status_code == 200
+        assert (await client.get("/api/account")).status_code == 200
 
-        resend = await client.post("/api/auth/verify-email/resend", json={
-            "email": "unverified.founder@example.com",
+
+@pytest.mark.asyncio
+async def test_duplicate_email_signup_returns_409(signed_in, monkeypatch):
+    await signed_in()
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
+
+    async with _anon(base_url="https://test") as client:
+        first = await client.post("/api/auth/register", json={
+            "email": "duplicate.founder@example.com",
+            "password": PASSWORD,
+            "display_name": "First Founder",
         })
-        assert resend.status_code == 202
-        verify_mails = [m for m in email_service.OUTBOX if m.kind == "verify_email"]
-        assert len(verify_mails) == 1
-        assert verify_mails[0].to == "unverified.founder@example.com"
+        assert first.status_code == 201, first.text
+
+    async with _anon(base_url="https://test") as client:
+        second = await client.post("/api/auth/register", json={
+            "email": "DUPLICATE.FOUNDER@example.com",
+            "password": PASSWORD,
+            "display_name": "Second Founder",
+        })
+        assert second.status_code == 409, second.text
+        assert "already exists" in second.json()["detail"].lower()
+        assert "set-cookie" not in second.headers
+
+    async with signed_in.sessions() as db:
+        user = await db.scalar(select(User).where(User.email == "duplicate.founder@example.com"))
+        assert user is not None and user.display_name == "First Founder"
 
 
 @pytest.mark.asyncio
@@ -127,19 +144,15 @@ async def test_invalid_password_returns_401_never_422(signed_in, monkeypatch, ba
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
 
-    # Use https:// so httpx sends back the Secure cookie issued when ENVIRONMENT=production.
     async with _anon(base_url="https://test") as client:
-        await client.post("/api/auth/register", json={
+        reg = await client.post("/api/auth/register", json={
             "email": "creds.check@example.com",
             "password": PASSWORD,
             "display_name": "Creds Check",
         })
-        verify_mail = [
-            m for m in email_service.OUTBOX
-            if m.kind == "verify_email" and m.to == "creds.check@example.com"
-        ][0]
-        await client.post("/api/auth/verify-email/confirm", json={"token": _token_from(verify_mail)})
+        assert reg.status_code == 201
 
+    async with _anon(base_url="https://test") as client:
         login = await client.post("/api/auth/login", json={
             "email": "creds.check@example.com",
             "password": bad_password,
@@ -184,13 +197,13 @@ async def test_signup_missing_or_blank_full_name_rejected(signed_in, payload_ext
 
 
 @pytest.mark.asyncio
-async def test_existing_verified_user_without_full_name_can_still_login(signed_in, monkeypatch):
+async def test_existing_legacy_user_without_full_name_can_still_login(signed_in, monkeypatch):
     await signed_in(email="legacy.noname@example.com", password=PASSWORD)
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     async with signed_in.sessions() as db:
         user = await db.scalar(select(User).where(User.email == "legacy.noname@example.com"))
         user.display_name = None
-        user.email_verified_at = datetime.now(timezone.utc)
+        user.email_verified_at = None
         await db.commit()
 
     # Use https:// so httpx sends back the Secure cookie issued when ENVIRONMENT=production.
@@ -241,7 +254,7 @@ async def test_csrf_and_production_cors_enforced(signed_in, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_register_reports_email_failure_honestly(signed_in, monkeypatch):
+async def test_signup_succeeds_even_when_email_provider_is_disabled(signed_in, monkeypatch):
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     monkeypatch.setattr(settings, "EMAIL_PROVIDER", "disabled")
@@ -252,20 +265,15 @@ async def test_register_reports_email_failure_honestly(signed_in, monkeypatch):
             "password": PASSWORD,
             "display_name": "Delivery Fail",
         })
-        assert reg.status_code == 202, reg.text
-        body = reg.json()
-        assert body["verification_required"] is True
-        assert body["email_sent"] is False
-        assert "Check your email to confirm your address" not in body["message"]
-        assert "could not send the verification email" in body["message"]
-        assert "set-cookie" not in reg.headers
+        assert reg.status_code == 201, reg.text
+        assert "valuation_session=" in reg.headers["set-cookie"].lower()
+        assert reg.json()["user"]["email"] == "delivery.fail@example.com"
 
 
 @pytest.mark.asyncio
 async def test_resend_verification_returns_503_when_email_delivery_fails(signed_in, monkeypatch):
     await signed_in()
-    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
-    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "memory")
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "disabled")
 
     async with _anon(base_url="https://test") as client:
         reg = await client.post("/api/auth/register", json={
@@ -273,10 +281,8 @@ async def test_resend_verification_returns_503_when_email_delivery_fails(signed_
             "password": PASSWORD,
             "display_name": "Resend Fail",
         })
-        assert reg.status_code == 202
-        assert reg.json()["email_sent"] is True
+        assert reg.status_code == 201
 
-        monkeypatch.setattr(settings, "EMAIL_PROVIDER", "disabled")
         resend = await client.post("/api/auth/verify-email/resend", json={
             "email": "resend.fail@example.com",
         })
@@ -285,22 +291,20 @@ async def test_resend_verification_returns_503_when_email_delivery_fails(signed_
 
 
 @pytest.mark.asyncio
-async def test_verified_user_can_sign_in_repeatedly_without_reverifying(signed_in, monkeypatch):
+async def test_user_can_sign_in_repeatedly_without_verifying(signed_in, monkeypatch):
     await signed_in()
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_REQUIRED", True)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
     async with _anon(base_url="https://test") as client:
-        await client.post("/api/auth/register", json={
+        reg = await client.post("/api/auth/register", json={
             "email": "repeat.login@example.com",
             "password": PASSWORD,
             "display_name": "Repeat Login",
         })
-        verify_mail = [
-            m for m in email_service.OUTBOX
-            if m.kind == "verify_email" and m.to == "repeat.login@example.com"
-        ][0]
-        assert (await client.post("/api/auth/verify-email/confirm", json={"token": _token_from(verify_mail)})).status_code == 200
+        assert reg.status_code == 201
+        csrf = reg.json()["csrf_token"]
+        assert (await client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})).status_code == 204
 
         for _ in range(2):
             login = await client.post("/api/auth/login", json={
@@ -308,5 +312,22 @@ async def test_verified_user_can_sign_in_repeatedly_without_reverifying(signed_i
                 "password": PASSWORD,
             })
             assert login.status_code == 200
+            assert (await client.get("/api/account")).status_code == 200
             csrf = login.json()["csrf_token"]
             assert (await client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_protected_routes_reject_anonymous_and_allow_new_signup(signed_in):
+    await signed_in()
+    async with _anon(base_url="https://test") as client:
+        assert (await client.get("/api/account")).status_code == 401
+        assert (await client.get("/api/auth/me")).status_code == 401
+        reg = await client.post("/api/auth/register", json={
+            "email": "workspace.new@example.com",
+            "password": PASSWORD,
+            "display_name": "Workspace Founder",
+        })
+        assert reg.status_code == 201
+        assert (await client.get("/api/auth/me")).status_code == 200
+        assert (await client.get("/api/account")).status_code == 200

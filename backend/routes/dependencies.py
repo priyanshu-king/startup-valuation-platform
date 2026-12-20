@@ -50,10 +50,6 @@ async def get_current_user(
     user = await db.get(User, session.user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is invalid or expired.")
-    if settings.email_verification_required and user.email_verified_at is None:
-        # Sessions are not issued to unverified accounts when verification is required;
-        # this also covers sessions created before the requirement was switched on.
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verify your email address to continue.")
     return user
 
 

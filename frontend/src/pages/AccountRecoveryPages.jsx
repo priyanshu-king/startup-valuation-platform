@@ -140,7 +140,7 @@ export function VerifyEmailPage() {
       {state.busy && <p className="auth-description" role="status">Confirming your address…</p>}
       {state.message && <p className="auth-notice" role="status">{state.message}</p>}
       {state.error && <p className="auth-error" role="alert">{state.error}</p>}
-      {state.error && <p className="auth-help">Sign in and choose “Send a new verification link”, or request one from Settings.</p>}
+      {state.error && <p className="auth-help">Email confirmation is not required to access your account. You can sign in directly below.</p>}
     </AuthCard>
   )
 }

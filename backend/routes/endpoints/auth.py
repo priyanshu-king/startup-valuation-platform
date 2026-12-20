@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -29,14 +28,12 @@ from schemas.auth import (
     LoginInput,
     MessageResponse,
     PasswordResetConfirm,
-    PendingVerificationResponse,
     RegisterInput,
     TokenInput,
     UserResponse,
 )
 from services import account_tokens
 from services.email_service import (
-    account_exists_email,
     admin_registration_email,
     admin_verified_email,
     notify_admin,
@@ -87,12 +84,6 @@ RESET_REQUESTED = ("If an account exists for that address, we have sent a link t
                    "Check your inbox and spam folder.")
 VERIFICATION_SENT = ("If that address needs confirming, we have sent a verification link. "
                      "Check your inbox and spam folder.")
-REGISTERED_PENDING = ("Check your email to confirm your address, then sign in. "
-                      "The link expires in {hours} hours.")
-REGISTERED_EMAIL_FAILED = (
-    "Your account was created, but we could not send the verification email right now. "
-    "Please try 'Resend verification email' below shortly."
-)
 EMAILS_PER_ADDRESS_PER_HOUR = 3
 
 
@@ -139,7 +130,7 @@ async def _notify_verified(db: AsyncSession, tasks: BackgroundTasks, user: User,
 
 @router.post(
     "/register",
-    response_model=AuthResponse | PendingVerificationResponse,
+    response_model=AuthResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[ip_limit("register", 5)],
 )
@@ -150,22 +141,11 @@ async def register(
     tasks: BackgroundTasks,
     _: Annotated[None, Depends(require_trusted_origin)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthResponse | JSONResponse:
+) -> AuthResponse:
     email = str(payload.email).strip().lower()
-    required = settings.email_verification_required
-    pending = PendingVerificationResponse(
-        message=REGISTERED_PENDING.format(hours=settings.EMAIL_VERIFICATION_TOKEN_HOURS))
     existing = await db.scalar(select(User).where(User.email == email))
     if existing is not None:
-        if not required:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
-        # Same answer as a new registration, so the form cannot be used to discover accounts.
-        # The owner gets a notice instead (rate-limited per address).
-        if await _email_allowed(db, "register-notice", email):
-            tasks.add_task(send_email, account_exists_email(email, f"{settings.app_base_url}/login",
-                                                            f"{settings.app_base_url}/forgot-password"))
-        await run_in_threadpool(password_hash.hash, payload.password)  # similar timing to a real registration
-        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
     hashed = await run_in_threadpool(password_hash.hash, payload.password)
     user = User(email=email, password_hash=hashed, display_name=payload.display_name)
     db.add(user)
@@ -173,19 +153,11 @@ async def register(
         await db.flush()
     except IntegrityError as exc:
         await db.rollback()
-        if required:
-            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
-    verification_sent = await _send_verification(db, user)
     await db.refresh(user, attribute_names=["created_at"])   # set by the database
     await _queue_admin_notice(db, tasks, "registration", user, lambda to: admin_registration_email(
         to, user_id=user.id, email=user.email, name=user.display_name, registered_at=user.created_at,
-        verified=user.email_verified_at is not None, verification_required=required))
-    if required:
-        if not verification_sent:
-            failed = PendingVerificationResponse(message=REGISTERED_EMAIL_FAILED, email_sent=False)
-            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=failed.model_dump())
-        return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=pending.model_dump())
+        verified=user.email_verified_at is not None, verification_required=False))
     return await _create_session(user, db, response, request)
 
 
@@ -215,11 +187,6 @@ async def login(
             await db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email or password is incorrect.")
     await clear(db, fail_key)
-    if settings.email_verification_required and user.email_verified_at is None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail={
-            "code": "email_not_verified",
-            "message": "Confirm your email address before signing in. We can send you a new link.",
-        })
     await maybe_purge(db)
     return await _create_session(user, db, response, request)
 

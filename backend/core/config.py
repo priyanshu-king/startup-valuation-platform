@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     EMAIL_REPLY_TO: str = ""
     # Public address of the web app, used to build links in emails. Required in production.
     APP_BASE_URL: str = "http://localhost:5173"
-    # None = required in production, optional elsewhere.
+    # Kept for env-var compatibility; mandatory email verification is disabled.
     EMAIL_VERIFICATION_REQUIRED: bool | None = None
     PASSWORD_RESET_TOKEN_MINUTES: int = 30
     EMAIL_VERIFICATION_TOKEN_HOURS: int = 24
@@ -115,9 +115,7 @@ class Settings(BaseSettings):
 
     @property
     def email_verification_required(self) -> bool:
-        if self.EMAIL_VERIFICATION_REQUIRED is None:
-            return self.is_production
-        return self.EMAIL_VERIFICATION_REQUIRED
+        return False
 
     @property
     def app_base_url(self) -> str:
@@ -176,8 +174,6 @@ class Settings(BaseSettings):
             base = urlsplit(self.APP_BASE_URL)
             if base.scheme != "https" or not base.netloc:
                 raise ValueError("Production APP_BASE_URL must be the public HTTPS address of the web app.")
-            if self.EMAIL_VERIFICATION_REQUIRED is False:
-                raise ValueError("Email verification cannot be switched off in production.")
             if not self.CLIENT_IP_HEADER and not self.TRUSTED_PROXY_COUNT:
                 raise ValueError("Production requires CLIENT_IP_HEADER or TRUSTED_PROXY_COUNT so rate limits see the "
                                  "visitor's IP rather than the hosting proxy's.")
